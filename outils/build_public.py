@@ -17,9 +17,9 @@ for a in d['articles']:
     a['ph'] = [p for p in a.get('ph', []) if public(p)]
     for p in a['ph']:
         ext = (p.get('x') or 'jpg').lower()
-        fn = p['a'] + '.' + ext
         need.append((p['a'], ext))
-        if os.path.exists(os.path.join(imgdir, fn)): imgmap[p['a']] = 'images/' + fn
+        cands = [x for x in os.listdir(imgdir) if x.startswith(p['a'] + '.')] if os.path.isdir(imgdir) else []
+        if cands: imgmap[p['a']] = 'images/' + cands[0]
         else: missing.append(p['a'])
     if a.get('cv') and not any(p['a'] == a['cv'] for p in a['ph']): a.pop('cv')
     arts.append(a)
