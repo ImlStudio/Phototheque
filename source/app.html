@@ -665,7 +665,7 @@ tr.done td{opacity:.55}
     $$(".thumbs button", o).forEach(function (b) { b.onclick = function () { show(+b.getAttribute("data-i")); }; });
     $("#pzip", o).onclick = function () { downloadZip([a], { visuels: true, twin: true }, safeName(ident(a) + " - " + a.n)); };
     if ($("#pone", o)) $("#pone", o).onclick = function () {
-      var x = dp.list[idx], n = x.p.k === "v" ? "visuel_" : "";
+      var x = dp.list[idx], n = "";
       var pos = dp.list.filter(function (y, j) { return j <= idx && y.p.k === x.p.k; }).length;
       fetch(blobUrl(x.p.a)).then(function (r) { return r.blob(); }).then(function (b) { save(ident(a) + "_" + n + String(pos).padStart(2, "0") + "." + (x.p.x || "jpg"), b); }, function () { toast("Image indisponible pour le moment."); });
     };
@@ -727,7 +727,7 @@ tr.done td{opacity:.55}
       '<textarea id="codes" class="codes-in num" placeholder="Un code par ligne, ou séparés par des espaces, virgules ou points-virgules"></textarea></div>' +
       '<div class="panel"><h3>Ou déposer le fichier du client</h3><div class="drop" id="drop"><p style="margin:0">Glissez un Excel (.xlsx, .xls) ou un CSV ici. Toutes les cellules qui ressemblent à un EAN ou une référence sont reprises.</p>' +
       '<label class="btn">Choisir un fichier<input id="file" type="file" accept=".xlsx,.xls,.csv,.txt" class="hidden"></label><p id="fileinfo" class="small muted" style="margin:10px 0 0"></p></div></div></div>' +
-      '<div class="opts"><label><input type="checkbox" id="o-vis"' + (S.listOpts.visuels ? " checked" : "") + '> Inclure les visuels marketing</label>' +
+      '<div class="opts"><input type="checkbox" id="o-vis" class="hidden" checked>' +
       '<label><input type="checkbox" id="o-twin"' + (S.listOpts.twin ? " checked" : "") + '> Si un produit n’a pas de photo, prendre celles de son jumeau</label></div>' +
       '<div class="row"><button class="btn big dark" id="go">Rechercher ces produits</button><span class="muted small" id="count"></span></div><div id="listres"></div>';
     var ta = $("#codes");
@@ -865,7 +865,7 @@ tr.done td{opacity:.55}
       var folder = multi ? safeName(ident(a) + " - " + a.n + " (" + a.m + ")") + (dp.twin ? " - photos " + dp.twin.m : "") + "/" : "";
       var np = 0, nv = 0;
       dp.list.forEach(function (x) {
-        var n = x.p.k === "v" ? ident(a) + "_visuel_" + String(++nv).padStart(2, "0") : ident(a) + "_" + String(++np).padStart(2, "0");
+        var n = ident(a) + "_" + String(++np).padStart(2, "0");
         jobs.push({ path: folder + n + "." + (x.p.x || "jpg"), id: x.p.a });
       });
       report.push([a.e || a.r, dp.list.length ? "OK" : "Sans photo", a.m, a.n, a.e, a.r, dp.list.length + (dp.twin ? " (jumeau " + dp.twin.m + ")" : ""), folder.replace(/\/$/, "")]);
@@ -1031,7 +1031,7 @@ tr.done td{opacity:.55}
       '<fieldset><legend>Description (français)</legend><textarea class="field" id="e-desc" rows="3" placeholder="Courte description du produit">' + esc((a.desc && a.desc.t) || "") + '</textarea><label class="small muted" style="display:block;margin-top:8px">Caractéristiques, une par ligne<textarea class="field" id="e-pts" rows="5">' + esc(((a.desc && a.desc.pts) || []).join("\n")) + '</textarea></label>' + (a.spec ? '<details class="small" style="margin-top:8px"><summary>Voir la fiche spec d’origine</summary><pre class="specpre">' + esc(a.spec) + '</pre></details>' : '<p class="small muted" style="margin:6px 0 0">Pas de fiche spec importée pour ce produit.</p>') + '</fieldset>' +
       '<fieldset><legend>Versions de production</legend><div id="e-ver"></div></fieldset>' +
       '<fieldset><legend>Photos</legend><p class="small muted" style="margin:0 0 4px">La première photo est celle qu’on voit partout sur le site.</p><div class="photo-ed" id="e-ph"></div>' +
-      (S.assets ? '<div class="row" style="margin-top:10px"><label class="btn sm">+ Ajouter des photos<input type="file" id="e-up" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="hidden"></label><label class="btn sm">+ Ajouter des visuels marketing<input type="file" id="e-upv" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="hidden"></label></div>' : "") + '</fieldset>' +
+      (S.assets ? '<div class="row" style="margin-top:10px"><label class="btn sm">+ Ajouter des photos<input type="file" id="e-up" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="hidden"></label><input type="file" id="e-upv" class="hidden"></div>' : "") + '</fieldset>' +
       '<fieldset><legend>Packaging</legend><div id="e-pk"></div>' + (S.assets ? '<div class="row" style="margin-top:10px"><label class="btn sm">+ Ajouter du packaging (PDF ou image)<input type="file" id="e-uppk" accept="application/pdf,image/jpeg,image/png,image/webp" multiple class="hidden"></label></div>' : "") + '</fieldset>' +
       '<p class="small muted" id="e-upmsg"></p>' +
       '<div class="row" style="margin-top:18px;justify-content:space-between"><div>' + (isNew ? "" : '<button class="alink danger" id="e-del">Supprimer ce produit</button>') + '</div><div class="row"><button class="btn" id="e-cancel">Annuler</button><button class="btn big primary" id="e-ok">Enregistrer</button></div></div></div>';
@@ -1378,7 +1378,7 @@ tr.done td{opacity:.55}
   // ----- contrôle des produits : audit SharePoint + signalements -----
   var FLAGS = { cover: "Mauvaise photo en avant", nodesc: "Description manquante", lang: "Description pas en français", desc: "Description à corriger", info: "Infos fausses (nom, EAN, réf…)", other: "Autre" };
   var AUDIT_REQ = [
-    ["photos", "Image Chine (photos produit)"], ["gpt", "Image GPT (visuels)"], ["barcode", "Code-barres"],
+    ["photos", "Image Chine (photos produit)"], ["gpt", "Image GPT"], ["barcode", "Code-barres"],
     ["cbai", "CB Illustrator"], ["cbpdf", "CB PDF"], ["shipai", "Sticker ship Illustrator"], ["shippdf", "Sticker ship PDF"],
     ["txt", "Fichier texte"], ["umpdf", "Notice PDF"]
   ];
@@ -1571,7 +1571,7 @@ tr.done td{opacity:.55}
     var nPk = ok.filter(function (x) { return x.k === "pk"; }).length;
     var nArt = {}; ok.forEach(function (x) { nArt[x.a.id] = 1; });
     var size = ok.reduce(function (s, x) { return s + x.f.size; }, 0);
-    $("#imp-res").innerHTML = '<h2>' + ok.length + ' fichier' + (ok.length > 1 ? "s" : "") + ' à importer pour ' + Object.keys(nArt).length + ' produits</h2><p class="muted" style="margin-top:-6px">' + (ok.length - nPk) + ' photos et visuels · ' + nPk + ' fichiers de packaging (PDF et images)</p>' +
+    $("#imp-res").innerHTML = '<h2>' + ok.length + ' fichier' + (ok.length > 1 ? "s" : "") + ' à importer pour ' + Object.keys(nArt).length + ' produits</h2><p class="muted" style="margin-top:-6px">' + (ok.length - nPk) + ' photos · ' + nPk + ' fichiers de packaging (PDF et images)</p>' +
       '<p class="muted">' + (size / 1048576).toFixed(0) + ' Mo au total' + (skip.length ? " · " + skip.length + " déjà présentes, ignorées" : "") + (unknown.length ? " · " + unknown.length + " non reconnues (liste plus bas)" : "") + '</p>' +
       (ok.length ? '<button class="btn big primary" id="imp-go">Ajouter et publier</button>' : "") +
       (unknown.length ? '<h3 style="margin-top:20px">Fichiers non reconnus</h3><p class="small muted">Le site n’a pas trouvé à quel produit ils appartiennent. Vous pouvez les ajouter à la main depuis « Modifier un produit ».</p><div class="tablewrap"><table><tbody>' + unknown.slice(0, 100).map(function (u) { return '<tr><td class="small">' + esc(u) + '</td></tr>'; }).join("") + '</tbody></table></div>' : "");
@@ -1618,7 +1618,7 @@ tr.done td{opacity:.55}
     $("#bk").onclick = function () {
       if (!window.XLSX) return toast("Export indisponible pour le moment.");
       var wb = XLSX.utils.book_new();
-      var A = [["Groupe", "Catégorie", "Marque", "Gamme", "Nom", "Couleur", "EAN", "Référence", "Statut", "Photos produit", "Visuels", "Chemin"]].concat(arts().map(function (a) { return [a.g, catOf(a), a.m, a.ga, a.n, a.c, a.e, a.r, a.st, own(a, "p").length, own(a, "v").length, a.path]; }));
+      var A = [["Groupe", "Catégorie", "Marque", "Gamme", "Nom", "Couleur", "EAN", "Référence", "Statut", "Photos", "Chemin"]].concat(arts().map(function (a) { return [a.g, catOf(a), a.m, a.ga, a.n, a.c, a.e, a.r, a.st, own(a).length, a.path]; }));
       var I = [["Priorité", "Type", "Réf", "EAN", "Nom", "Détail", "Réglé"]].concat(DATA.issues.map(function (i) { return [["", "Haute", "Moyenne", "Basse"][i.p], i.t, i.r, i.e, i.n, i.d, i.done ? "Oui" : ""]; }));
       var w1 = XLSX.utils.aoa_to_sheet(A); for (var r = 1; r < A.length; r++) { var c = w1[XLSX.utils.encode_cell({ r: r, c: 6 })]; if (c) { c.t = "s"; c.v = String(c.v); } }
       XLSX.utils.book_append_sheet(wb, w1, "Référentiel"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(I), "À corriger");
@@ -1634,7 +1634,7 @@ tr.done td{opacity:.55}
       return '<div class="bset-row"><div class="btile mini ' + (kind === "cats" ? "cat" : brandClass(m)) + '">' + (bs.cover ? '<img class="bcover" alt="" src="' + blobUrl(bs.cover) + '">' : "") + '<span class="bshade"></span><span class="btext">' + (bs.logo ? '<img class="blogo" alt="" src="' + blobUrl(bs.logo) + '">' : '<span class="bname">' + esc(m) + '</span>') + '</span></div>' +
         '<div class="bset-ctl"><strong>' + esc(m) + ' <span class="small muted">· ' + (kind === "cats" ? "catégorie" : "marque") + '</span></strong><label class="small muted">Phrase d’accroche<input class="field" data-btag="' + esc(m) + '" data-kind="' + kind + '" value="' + esc(bs.tag) + '" placeholder="Ex. Le petit électroménager malin"></label>' +
         (S.assets ? '<div class="row"><label class="btn sm">Couverture<input type="file" class="hidden" accept="image/jpeg,image/png,image/webp" data-bup="cover" data-kind="' + kind + '" data-bm="' + esc(m) + '"></label><label class="btn sm">Logo<input type="file" class="hidden" accept="image/png,image/webp,image/jpeg" data-bup="logo" data-kind="' + kind + '" data-bm="' + esc(m) + '"></label>' +
-          (bs.cover || bs.logo ? '<button class="btn sm danger" data-bclear="' + esc(m) + '" data-kind="' + kind + '">Retirer les visuels</button>' : "") + '</div>' : '<p class="small muted">L’envoi d’images n’est pas disponible dans cette vue.</p>') + '</div></div>';
+          (bs.cover || bs.logo ? '<button class="btn sm danger" data-bclear="' + esc(m) + '" data-kind="' + kind + '">Retirer les images</button>' : "") + '</div>' : '<p class="small muted">L’envoi d’images n’est pas disponible dans cette vue.</p>') + '</div></div>';
     }).join("");
     $$("[data-btag]", box).forEach(function (i) { i.onchange = function () { visSet(i.getAttribute("data-kind"), i.getAttribute("data-btag")).tag = i.value.trim(); markDirty(); }; });
     $$("[data-bclear]", box).forEach(function (b) { b.onclick = function () { var bs = visSet(b.getAttribute("data-kind"), b.getAttribute("data-bclear")); bs.cover = ""; bs.logo = ""; markDirty(); drawBrandSettings(); }; });
