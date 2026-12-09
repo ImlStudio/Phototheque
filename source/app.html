@@ -128,6 +128,8 @@ h3{font-size:16px;font-weight:700;margin:0}
 .card-img{position:relative;aspect-ratio:1;background:var(--studio);cursor:pointer;border:0;padding:0;display:block;width:100%}
 .card-img img{position:absolute;inset:8%;width:84%;height:84%;object-fit:contain;mix-blend-mode:multiply}
 .card-img .brandtag{position:absolute;left:10px;top:10px}
+.card{position:relative}.selbox{position:absolute;right:10px;top:10px;z-index:2;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.92);border:1px solid var(--line,#ddd);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer}.selbox input{width:16px;height:16px;margin:0}
+.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:50;background:#111;color:#fff;border-radius:14px;padding:10px 12px 10px 18px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25);flex-wrap:wrap;max-width:94vw}.selbar .btn{background:#fff;color:#111;border-color:#fff}.selbar .alink{color:#fff;text-decoration:underline;background:none;border:0;cursor:pointer}
 .card-img .count{position:absolute;right:10px;top:10px;background:rgba(14,23,38,.82);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;font-variant-numeric:tabular-nums}
 .card-img .twinflag{position:absolute;left:10px;bottom:10px;background:var(--warn-soft);color:var(--warn);font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
 .noimg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#9AA3B2;font-size:13px;font-weight:600}
@@ -366,7 +368,7 @@ tr.done td{opacity:.55}
   "use strict";
   // ---------- état ----------
   var DATA = JSON.parse(document.getElementById("data").textContent);
-  var S = { canEdit: false, artifact: null, assets: null, downloads: null, dirty: 0, adminTab: "dash", expanded: {}, q: "", list: null, listOpts: { visuels: true, twin: true } };
+  var S = { sel: (function () { try { return JSON.parse(localStorage.getItem("phototheque-sel") || "{}") || {}; } catch (e) { return {}; } })(), canEdit: false, artifact: null, assets: null, downloads: null, dirty: 0, adminTab: "dash", expanded: {}, q: "", list: null, listOpts: { visuels: true, twin: true } };
   var STASH_KEY = "phototheque-stash";
   DATA.articles.forEach(function (a) { if (!a.ty) a.ty = (a.path || "").split("/")[0] === "Bagagerie" ? "Bagagerie" : "Électronique"; });
 
@@ -387,7 +389,7 @@ tr.done td{opacity:.55}
   function visible(a) { return hiddenB().indexOf(a.m) < 0; }
   function arts() { return DATA.articles.filter(visible); }
   function byId(id) { for (var i = 0; i < DATA.articles.length; i++) if (DATA.articles[i].id === id) return DATA.articles[i]; return null; }
-  function twins(a) { return DATA.articles.filter(function (b) { return b.g === a.g && b.id !== a.id && visible(b); }); }
+  function twins(a) { return DATA.articles.filter(function (b) { return a.g && b.g === a.g && b.id !== a.id && visible(b); }); }
   // versions de production : un fichier sans « v » appartient à la version actuelle ;
   // si une ancienne version est choisie (a.vc) et qu’elle a des fichiers de ce type, ce sont eux qu’on montre.
   function itemsK(a, k) {
@@ -458,6 +460,32 @@ tr.done td{opacity:.55}
       '<nav class="nav" aria-label="Sections"><a href="#recherche">Rechercher</a><a href="#liste">Liste d’EAN</a><a href="#admin" id="nav-admin" class="hidden">Admin</a></nav>' +
       '<span class="spacer"></span></div></header><div id="view"></div><div id="savebar"></div>';
   }
+  function saveSel() { try { localStorage.setItem("phototheque-sel", JSON.stringify(S.sel)); } catch (e) { } }
+  function selList() { return DATA.articles.filter(function (a) { return S.sel[a.id]; }); }
+  function renderSelbar() {
+    var b = $("#selbar"); if (!b) { b = document.createElement("div"); b.id = "selbar"; document.body.appendChild(b); }
+    var L = selList(); if (!L.length) { b.innerHTML = ""; return; }
+    b.innerHTML = '<div class="selbar"><b>' + L.length + ' produit' + (L.length > 1 ? "s" : "") + ' sélectionné' + (L.length > 1 ? "s" : "") + '</b><button class="btn sm" id="sel-zip">' + ICON.dl + 'Photos (ZIP)</button><button class="btn sm" id="sel-xls">Exporter en Excel</button><button class="alink" id="sel-clr">Vider</button></div>';
+    $("#sel-zip").onclick = function () { downloadZip(selList(), { visuels: true, twin: true }, "Selection photos " + today()); };
+    $("#sel-xls").onclick = exportSel;
+    $("#sel-clr").onclick = function () { S.sel = {}; saveSel(); $$("[data-sel]").forEach(function (c) { c.checked = false; }); renderSelbar(); };
+  }
+  function exportSel() {
+    if (!window.XLSX) { toast("Export Excel indisponible pour le moment."); return; }
+    var aoa = [["Catégorie", "Marque", "Modèle", "Produit", "Couleur", "Référence", "EAN", "Description", "Caractéristiques", "Nb photos"]];
+    selList().forEach(function (a) { var dp = displayPhotos(a, true, true); aoa.push([catOf(a), a.m || "", a.ga || "", a.n || "", a.c || "", a.r || "", String(a.e || ""), (a.desc && a.desc.t) || autoDesc(a), ((a.desc && a.desc.pts) || []).join(" • "), dp.list.length]); });
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    for (var i = 1; i < aoa.length; i++) { var c = ws[XLSX.utils.encode_cell({ r: i, c: 6 })]; if (c) { c.t = "s"; c.v = String(c.v); } }
+    ws["!cols"] = [{ wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 40 }, { wch: 12 }, { wch: 20 }, { wch: 16 }, { wch: 60 }, { wch: 60 }, { wch: 9 }];
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Sélection");
+    save("Selection produits " + today() + ".xlsx", new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })]));
+  }
+  function autoDesc(a) {
+    var parts = [a.n || "", a.m ? "de la marque " + a.m : "", a.c ? "coloris " + a.c.toLowerCase() : ""].filter(Boolean);
+    return parts.length ? parts.join(", ") + "." : "";
+  }
+  document.addEventListener("change", function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute("data-sel")) { var id = t.getAttribute("data-sel"); if (t.checked) S.sel[id] = 1; else delete S.sel[id]; saveSel(); renderSelbar(); } });
+  (function () { try { var r = JSON.parse(sessionStorage.getItem("phototheque-admin") || "null"); if (r) { sessionStorage.removeItem("phototheque-admin"); S.adminTab = r.tab; S.prodFilter = r.f; setTimeout(function () { window.scrollTo(0, r.y || 0); }, 400); } } catch (e) { } })();
   function route() {
     var h = (location.hash || "").replace("#", "") || "recherche";
     var prod = null;
@@ -468,7 +496,7 @@ tr.done td{opacity:.55}
     if (h === "liste") viewList(); else if (h === "admin") viewAdmin(); else if (!$("#q") || S.view !== "recherche") viewSearch();
     S.view = h;
     if (prod) openProduct(prod.id, true);
-    renderSavebar();
+    renderSavebar(); renderSelbar();
   }
   function wrapMain(html) { return '<main>' + html + '</main>'; }
 
@@ -540,9 +568,7 @@ tr.done td{opacity:.55}
     var dp = displayPhotos(a, true, true), first = dp.list[0], n = own(a).length;
     return '<article class="card"><button class="card-img" data-open="' + a.id + '" aria-label="Voir ' + esc(a.n) + '">' +
       (first ? imgTag(first.p.a) : noImg()) +
-      '<span class="chip brandtag ' + brandClass(a.m) + '">' + esc(a.m || "?") + '</span>' +
-      (n ? '<span class="count">' + n + ' image' + (n > 1 ? "s" : "") + '</span>' : "") +
-      (dp.twin ? '<span class="twinflag">Photos ' + esc(dp.twin.m) + '</span>' : "") + '</button>' +
+      '</button><label class="selbox" title="Sélectionner"><input type="checkbox" data-sel="' + a.id + '"' + (S.sel[a.id] ? " checked" : "") + '> Sélectionner</label>' +
       '<div class="card-body"><button class="card-name" data-open="' + a.id + '">' + esc(a.n || "(sans nom)") + '</button>' +
       '<div class="card-meta">' + esc([a.c, a.ga].filter(Boolean).join(" · ")) + '</div>' +
       '<div class="card-codes num"><span><b>EAN</b>' + esc(a.e || "—") + '</span><span><b>Réf</b>' + esc(a.r || "—") + '</span></div>' +
@@ -651,7 +677,7 @@ tr.done td{opacity:.55}
   }
 
   function descHtml(a) {
-    var d = a.desc; if (!d || (!d.t && !(d.pts || []).length)) return "";
+    var d = a.desc; if (!d || (!d.t && !(d.pts || []).length)) { var ad = autoDesc(a); return ad ? '<div class="pdesc"><p>' + esc(ad) + '</p></div>' : ""; }
     return '<div class="pdesc">' + (d.t ? '<p>' + esc(d.t) + '</p>' : "") + ((d.pts || []).length ? '<ul>' + d.pts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>' : "") + '</div>';
   }
   function packHtml(a) {
@@ -1026,14 +1052,33 @@ tr.done td{opacity:.55}
     function drawPh() {
       drawVer();
       var imgs = ph.map(function (p, i) { return [p, i]; }).filter(function (x) { return x[0].k !== "pk"; }), pk = ph.map(function (p, i) { return [p, i]; }).filter(function (x) { return x[0].k === "pk"; });
-      $("#e-ph", o).innerHTML = imgs.length ? imgs.map(function (x, j) { var p = x[0], i = x[1]; return '<figure' + (j === 0 ? ' class="first"' : "") + '><img alt="" src="' + blobUrl(p.a) + '">' + (j === 0 ? '<span class="firsttag">Photo principale</span>' : "") + (p.k === "v" ? '<span class="vtag">Visuel</span>' : "") + (p.v ? '<span class="oldtag">Ancienne ' + esc(p.v) + '</span>' : "") + (p.zh === 1 ? '<span class="zhtag">' + (p.show ? "Texte chinois · affichée" : "Texte chinois · cachée") + '</span>' : "") + '<figcaption>' + (j > 0 ? '<button class="copy" data-first="' + i + '">Mettre en premier</button>' : '<span></span>') + '<button class="copy danger" data-rm="' + i + '">Retirer</button></figcaption><div class="vrow">' + verSelect(i) + (p.zh === 1 ? '<button class="copy" data-zhs="' + i + '">' + (p.show ? "Cacher" : "Afficher quand même") + '</button>' : "") + '</div></figure>'; }).join("") : '<p class="small muted">Aucune photo pour l’instant.</p>';
+      $("#e-ph", o).innerHTML = imgs.length ? imgs.map(function (x, j) { var p = x[0], i = x[1]; return '<figure' + (j === 0 ? ' class="first"' : "") + '><img alt="" src="' + blobUrl(p.a) + '">' + (j === 0 ? '<span class="firsttag">Photo principale</span>' : "") + (p.k === "v" ? '<span class="vtag">Visuel</span>' : "") + (p.v ? '<span class="oldtag">Ancienne ' + esc(p.v) + '</span>' : "") + (p.zh === 1 ? '<span class="zhtag">' + (p.show ? "Texte chinois · affichée" : "Texte chinois · cachée") + '</span>' : "") + '<figcaption>' + (j > 0 ? '<button class="copy" data-mv="' + i + '" data-d="-1" title="Avancer">←</button><button class="copy" data-first="' + i + '">En premier</button>' : '<span></span>') + (j < imgs.length - 1 ? '<button class="copy" data-mv="' + i + '" data-d="1" title="Reculer">→</button>' : "") + '<button class="copy danger" data-rm="' + i + '">Retirer</button></figcaption><div class="vrow">' + verSelect(i) + (p.zh === 1 ? '<button class="copy" data-zhs="' + i + '">' + (p.show ? "Cacher" : "Afficher quand même") + '</button>' : "") + '</div></figure>'; }).join("") : '<p class="small muted">Aucune photo pour l’instant.</p>';
       $("#e-pk", o).innerHTML = pk.length ? pk.map(function (x) { var p = x[0]; return '<div class="pack"><span class="ext">' + esc((p.x || "").toUpperCase()) + '</span><span class="pname">' + esc(p.o || "Fichier") + '</span>' + verSelect(x[1]) + '<button class="copy danger" data-rm="' + x[1] + '">Retirer</button></div>'; }).join("") : '<p class="small muted" style="margin:0">Aucun fichier de packaging.</p>';
       $$("[data-rm]", o).forEach(function (b) { b.onclick = function () { ph.splice(+b.getAttribute("data-rm"), 1); drawPh(); }; });
+      $$("[data-mv]", o).forEach(function (b) { b.onclick = function () { var i = +b.getAttribute("data-mv"), d = +b.getAttribute("data-d"), idx = imgs.map(function (x) { return x[1]; }), pos = idx.indexOf(i), j2 = idx[pos + d]; if (j2 === undefined) return; var t = ph[i]; ph[i] = ph[j2]; ph[j2] = t; if (pos + d === 0) cvSel = ph[j2].a; else if (pos === 0) cvSel = ph[i].a; drawPh(); }; });
       $$("[data-first]", o).forEach(function (b) { b.onclick = function () { var i = +b.getAttribute("data-first"), p = ph.splice(i, 1)[0]; ph.unshift(p); cvSel = p.a; drawPh(); }; });
       $$("[data-zhs]", o).forEach(function (b) { b.onclick = function () { var p = ph[+b.getAttribute("data-zhs")]; if (p.show) delete p.show; else p.show = 1; drawPh(); }; });
       $$("[data-ver]", o).forEach(function (sel) { sel.onchange = function () { var p = ph[+sel.getAttribute("data-ver")]; if (sel.value) p.v = sel.value; else delete p.v; if (vc && versionsOf(ph).indexOf(vc) < 0) vc = ""; drawPh(); }; });
     }
     drawPh();
+    // description écrite automatiquement pendant la revue si le produit n'en a pas
+    var descGen = 0;
+    if (!isNew && !(a.desc && a.desc.t) && window.claude && window.claude.use) {
+      var dmsg = document.createElement("p"); dmsg.className = "small muted"; dmsg.textContent = "Rédaction de la description par l’assistant…"; $("#e-desc", o).parentNode.appendChild(dmsg);
+      window.claude.use("sample").then(function (sample) {
+        if (!sample) throw {};
+        var first = own(a, "p")[0] || own(a, "v")[0];
+        var prompt = "Tu rédiges des fiches produit en français pour un catalogue de distribution. Produit : " + (a.n || "") + ". Marque : " + (a.m || "") + ". Catégorie : " + catOf(a) + (a.ga ? ". Modèle/gamme : " + a.ga : "") + (a.c ? ". Coloris : " + a.c : "") + "." + (a.spec ? "\nSpécifications fournisseur :\n" + String(a.spec).slice(0, 6000) : "") +
+          "\nRéponds uniquement en JSON : {\"description\": \"2 à 3 phrases claires et factuelles en français\", \"points\": [\"4 à 7 caractéristiques courtes\"]}. N’invente aucun chiffre (dimensions, puissance, capacité) qui ne figure pas ci-dessus ou sur la photo. Jamais de fournisseur, de numéro usine ni d’information logistique.";
+        var go = function (img) { return sample.json(prompt, img ? { images: [img], modelTier: "quick" } : { modelTier: "quick" }); };
+        return (first ? fetch(blobUrl(first.a)).then(function (r) { return r.blob(); }).then(go, function () { return go(null); }) : go(null));
+      }).then(function (j) {
+        if (!document.body.contains(o) || !j || typeof j.description !== "string") { dmsg.remove(); return; }
+        if (!$("#e-desc", o).value.trim()) $("#e-desc", o).value = j.description.trim();
+        if (!$("#e-pts", o).value.trim() && Array.isArray(j.points)) $("#e-pts", o).value = j.points.map(String).join("\n");
+        descGen = 1; dmsg.textContent = "Description proposée par l’assistant : relisez-la, elle sera enregistrée avec le produit.";
+      }, function () { dmsg.textContent = "Description automatique indisponible : vous pouvez l’écrire à la main."; });
+    }
     function upl(input, kind) {
       input.onchange = function () {
         var files = Array.prototype.slice.call(input.files); var msg = $("#e-upmsg", o); var k = 0;
@@ -1056,18 +1101,18 @@ tr.done td{opacity:.55}
       var clash = arts().filter(function (b) { return b.id !== a.id && e && b.e === e; });
       if (clash.length && !confirm("Cet EAN est déjà utilisé par : " + clash.map(function (b) { return b.m + " " + (b.r || b.n); }).join(", ") + ". Continuer ?")) return;
       if (!v("n") && !r && !e) { $("#e-err", o).textContent = "Indiquez au moins un nom, un EAN ou une référence."; return; }
-      a.n = v("n"); a.m = v("m"); a.ty = v("ty") || "Électronique"; a.ga = v("ga"); a.c = v("c"); a.e = e; a.r = r; a.st = v("st"); a.ph = ph;
+      a.n = v("n"); a.m = v("m"); a.ty = v("ty") || "EPCS"; a.ga = v("ga"); a.c = v("c"); a.e = e; a.r = r; a.st = v("st"); a.ph = ph;
       if (cvSel) { a.cv = cvSel; a.pin = 1; }
       var dt = $("#e-desc", o).value.trim(), dp = $("#e-pts", o).value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
       var old = a.desc ? JSON.stringify(a.desc) : "", nw = (dt || dp.length) ? { t: dt, pts: dp } : null;
       if ((nw ? JSON.stringify(nw) : "") !== old) { if (nw) { a.desc = nw; a.dlock = 1; } else { delete a.desc; delete a.dlock; } } if (vc && versionsOf(ph).indexOf(vc) >= 0) a.vc = vc; else delete a.vc;
-      if (!a.path) a.path = [a.ty.normalize("NFD").replace(/[\u0300-\u036f]/g, ""), a.m, a.ga || "A classer", safeName(a.n || ident(a)), a.c || "SansCouleur"].join("/");
+      if (!a.path && isNew) a.path = [a.ty.normalize("NFD").replace(/[\u0300-\u036f]/g, ""), a.m, a.ga || "A classer", safeName(a.n || ident(a)), a.c || "SansCouleur"].join("/");
       // lien jumeau
       var twc = v("tw");
       if (twc) { var t = matchCode(twc).filter(function (b) { return b.id !== a.id; })[0]; if (t) { if (isNew || a.g !== t.g) a.g = t.g; } else { $("#e-err", o).textContent = "Produit jumeau introuvable : vérifiez l’EAN ou la référence."; return; } }
       else if (twins(a).length) a.g = "N" + Date.now().toString(36);
       if (isNew) DATA.articles.push(a);
-      o.remove(); markDirty(); route(); toast("C’est enregistré. Cliquez sur « Publier pour tout le monde » en bas pour que les autres le voient.", 5000);
+      o.remove(); S.dirty++; try { sessionStorage.setItem("phototheque-admin", JSON.stringify({ tab: S.adminTab, f: S.prodFilter, y: window.scrollY })); } catch (e2) { } publishNow("Produit enregistré et publié");
     };
   }
   function fld(k, label, val) { return '<label>' + label + '<input id="e-' + k + '" value="' + esc(val) + '"' + (k === "e" ? ' inputmode="numeric" class="num"' : "") + '></label>'; }
