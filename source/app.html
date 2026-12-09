@@ -635,7 +635,7 @@ tr.done td{opacity:.55}
     var o = document.createElement("div"); o.className = "overlay product";
     o.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(a.n) + '"><div class="viewer"><div class="viewer-main" id="vmain"></div>' +
       (dp.list.length > 1 ? '<button class="viewer-nav prev" aria-label="Photo précédente">‹</button><button class="viewer-nav next" aria-label="Photo suivante">›</button>' : "") +
-      (dp.list.length > 1 ? '<div class="thumbs">' + dp.list.map(function (x, i) { return '<button data-i="' + i + '" aria-label="Photo ' + (i + 1) + '">' + imgTag(x.p.a) + (x.p.k === "v" ? '<span class="v">VISUEL</span>' : "") + '</button>'; }).join("") + '</div>' : "") + '</div>' +
+      (dp.list.length > 1 ? '<div class="thumbs">' + dp.list.map(function (x, i) { return '<button data-i="' + i + '" aria-label="Photo ' + (i + 1) + '">' + imgTag(x.p.a) + '</button>'; }).join("") + '</div>' : "") + '</div>' +
       '<div class="info"><button class="close" aria-label="Fermer">✕</button><div><span class="chip ' + brandClass(a.m) + '">' + esc(a.m) + '</span></div><h3>' + esc(a.n || "(sans nom)") + '</h3>' +
       '<div class="muted">' + esc([a.c, a.ga].filter(Boolean).join(" · ")) + '</div>' +
       '<dl class="kv num"><dt>EAN</dt><dd>' + esc(a.e || "—") + '</dd><dd>' + (a.e ? '<button class="copy" data-copy="' + esc(a.e) + '">Copier</button>' : "") + '</dd>' +
