@@ -7,7 +7,7 @@ d = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</scri
 have = {f.split('.')[0] for f in os.listdir(imgdir)} if os.path.isdir(imgdir) else set()
 hidden = d['settings'].get('hidden', []); out = {}
 for a in d['articles']:
-    if a.get('m') in hidden: continue
+    if a.get('m') in hidden or a.get('hid'): continue
     for p in a.get('ph', []):
         if p.get('v') or (p.get('zh') == 1 and not p.get('show')): continue
         if p['a'] not in have: out[p['a']] = (p.get('x') or 'jpg').lower()
