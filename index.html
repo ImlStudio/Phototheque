@@ -1540,9 +1540,18 @@ tr.done td{opacity:.55}
         return spList(mcp, uri).then(function (items) {
           var subs = [];
           items.forEach(function (x) {
-            if (!x.dir) return;
+            if (!x.dir) {
+              // photo rangée en vrac mais nommée avec sa référence (ex. GY-INTHELL-3BLK04.jpg)
+              if (!IMG_RE.test(x.name || "")) return;
+              var base = String(x.name).replace(/\.[^.]+$/, "").trim().replace(/\s*-\s*/g, "-").replace(/[-_ ]?\(?\d{1,2}\)?$/, "");
+              if (/^(IMG|DSC|DJI|PXL|WhatsApp|Screenshot|Capture|Photo|P\d)/i.test(base) || !REFLIKE.test(base) || SKIP.test(base)) return;
+              var fk = nk(base); if (fk.length < 5) return;
+              var e = extraMap[fk]; if (e && !e.files) return;
+              if (!e) { e = extraMap[fk] = { name: base, files: [], dir: false, path: path.concat([base]) }; nDir++; }
+              e.files.push(x); return;
+            }
             var nm = String(x.name || "").trim().replace(/\s*-\s*/g, "-"), key = nk(nm);
-            if (REFLIKE.test(nm) && !SKIP.test(nm) && key.length >= 4) { if (!extraMap[key]) { extraMap[key] = { name: nm, uri: x.uri, dir: true, path: path.concat([x.name]) }; nDir++; } }
+            if (REFLIKE.test(nm) && !SKIP.test(nm) && key.length >= 4) { if (!extraMap[key] || extraMap[key].files) { extraMap[key] = { name: nm, uri: x.uri, dir: true, path: path.concat([x.name]) }; nDir++; } }
             else subs.push(x);
           });
           return subs.reduce(function (p, x) { return p.then(function () { if (stopped()) return; return walk2(x.uri, path.concat([x.name]), depth + 1); }); }, Promise.resolve());
@@ -1555,7 +1564,7 @@ tr.done td{opacity:.55}
       var have = {}; DATA.articles.forEach(function (a) { if (a.r) have[nk(a.r)] = 1; });
       var brandsU = Object.keys(DATA.settings.brands || {}).concat(["PIERRE CARDIN", "NAF NAF", "TRAVEL WORLD", "HELLO KITTY", "GYL", "RAFALE", "MURANO"]);
       var nice = { "PIERRE CARDIN": "Pierre Cardin", "NAF NAF": "Naf Naf", "NAFNAF": "Naf Naf", "TRAVEL WORLD": "Travel World", "HELLO KITTY": "Hello Kitty", "GYL": "GYL", "RAFALE": "Rafale", "MURANO": "Murano" };
-      var added = 0;
+      var added = 0, names = [];
       Object.keys(extraMap).forEach(function (k) {
         var f = extraMap[k]; if (have[k]) return;
         var known = Object.keys(have).some(function (h2) { return h2.length >= 5 && k.length >= 5 && (h2.indexOf(k) === 0 || k.indexOf(h2) === 0); });
@@ -1566,11 +1575,11 @@ tr.done td{opacity:.55}
         brandsU.forEach(function (b) { if (m === "Sans marque" && segs.indexOf(String(b).toUpperCase()) >= 0) m = nice[String(b).toUpperCase()] || b; });
         var id = "p" + Date.now().toString(36) + (added++);
         DATA.articles.push({ id: id, g: "P" + id, m: m, ga: "", n: f.name, c: "", r: f.name, e: "", st: "", op: "", path: "", gd: "", ph: [], ty: ty, hid: 1, xs: f.path.join(" / ") });
-        have[k] = 1;
+        have[k] = 1; names.push(f.name + " (" + m + ", " + ty + ")");
         if (!DATA.settings.brands[m]) DATA.settings.brands[m] = { cover: "", logo: "", tag: "" };
         if (!DATA.settings.cats[ty]) DATA.settings.cats[ty] = { cover: "", logo: "", tag: "" };
       });
-      if (added) { say("PHOTOS_PRODUITS : " + added + " références absentes ajoutées (cachées)."); touched.push.apply(touched, []); nNew += 0; addedRefs = added; }
+      if (added) { say("PHOTOS_PRODUITS : " + added + " références absentes ajoutées (cachées) :\n   " + names.join("\n   ")); touched.push.apply(touched, []); nNew += 0; addedRefs = added; }
     }
     function findExtra(m, r) {
       var n = nk(r); if (n.length < 4) return null; if (m[n]) return m[n];
@@ -1586,7 +1595,7 @@ tr.done td{opacity:.55}
       return extraFolders().then(function (m) {
         var fo = findExtra(m, a.r); if (!fo) return;
         var got = 0;
-        return walk(fo.uri, 1).then(function (files) {
+        return (fo.files ? Promise.resolve(fo.files) : walk(fo.uri, 1)).then(function (files) {
           return files.filter(function (f) { return IMG_RE.test(f.name) && f.size <= 20 * 1048576; }).slice(0, 30).reduce(function (p2, f) {
             return p2.then(function () {
               if (stopped()) return;
