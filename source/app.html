@@ -1003,7 +1003,7 @@ tr.done td{opacity:.55}
         if (!/^(jpg|png|gif|webp)$/.test(ext)) return Promise.resolve().then(next);
         return zip.file(p).async("blob").then(function (b) {
           return uploadOne(new File([b], it.ref + "." + ext, { type: MIME[ext] || "image/png" }));
-        }).then(function (up) { a.ph = a.ph || []; a.ph.push({ a: up.id, k: "p", x: ext, o: it.ref + "." + ext, zh: 0, src: "stock" }); nPh++; if (nPh % 20 === 0) { say("… " + nPh + " photos ajoutées"); stash(); } }, function (e) { say("   × photo " + it.ref + " : " + uploadErr(e)); }).then(next);
+        }).then(function (up) { a.ph = a.ph || []; a.ph.push({ a: up.id, k: "p", x: up.ext || ext, o: it.ref + "." + ext, zh: 0, src: "stock" }); nPh++; if (nPh % 20 === 0) { say("… " + nPh + " photos ajoutées"); stash(); } }, function (e) { say("   × photo " + it.ref + " : " + uploadErr(e)); }).then(next);
       }
       return next().then(function () {
         say("\nTerminé : " + nNew + " produits ajoutés, " + nPh + " photos ajoutées, " + nEan + " EAN complétés ou corrigés.");
@@ -1011,6 +1011,31 @@ tr.done td{opacity:.55}
         if (nNew || nPh || nEan) { markDirty(); stash(); say("\nPublication…"); publishNow("Fichier de stock importé"); }
       });
     }).catch(function (e) { say("Import impossible : " + ((e && e.message) || e)); });
+  }
+  function usedIds() {
+    var u = {}, add = function (d) { ((d && d.articles) || []).forEach(function (a) { (a.ph || []).forEach(function (p) { u[p.a] = 1; }); }); ["brands", "cats"].forEach(function (k) { var o = (d && d.settings && d.settings[k]) || {}; Object.keys(o).forEach(function (n) { if (o[n] && o[n].cover) u[o[n].cover] = 1; if (o[n] && o[n].logo) u[o[n].logo] = 1; }); }); };
+    add(DATA); try { var st = JSON.parse(sessionStorage.getItem(STASH_KEY) || "null"); if (st && st.d) add(st.d); } catch (e) { }
+    return u;
+  }
+  function cleanAssets() {
+    if (!S.assets || !S.assets.list || !S.assets.delete) { toast("La gestion des fichiers n’est pas disponible dans cette vue."); return; }
+    if (S.dirty) { toast("Publiez d’abord vos changements en cours, puis relancez « Libérer de la place »."); return; }
+    var pd = progressDialog("Libérer de la place"); pd.set(0, "Inventaire des fichiers…");
+    S.assets.list().then(function (r) {
+      pd.close();
+      var all = (r && r.assets) || [], used = usedIds(), idOf = function (x) { return x.id || x.opaque_id; }, sz = function (x) { return x.sizeBytes || x.size_bytes || 0; };
+      var orph = all.filter(function (x) { return idOf(x) && !used[idOf(x)]; });
+      var mb = Math.round(orph.reduce(function (s, x) { return s + sz(x); }, 0) / 1048576);
+      var u = r && r.usage, tot = u ? Math.round((u.bytes || 0) / 1048576) + " Mo utilisés sur " + Math.round((u.max_bytes || u.maxBytes || 1073741824) / 1048576) + " Mo. " : "";
+      if (!orph.length) { toast(tot + "Aucun fichier inutilisé à supprimer.", 6000); return; }
+      if (!confirm(tot + "\n\n" + orph.length + " fichiers ne sont utilisés par aucun produit (" + mb + " Mo) : restes d’imports, photos retirées, doublons.\n\nLes supprimer définitivement ? Aucune photo de produit n’est touchée.")) return;
+      var pd2 = progressDialog("Suppression des fichiers inutilisés"), i = 0, ok = 0;
+      (function nx() {
+        if (i >= orph.length) { pd2.close(); toast(ok + " fichiers supprimés, environ " + mb + " Mo libérés.", 6000); return; }
+        var x = orph[i++]; pd2.set(i / orph.length, i + " / " + orph.length);
+        S.assets.delete(idOf(x)).then(function () { ok++; }, function () { }).then(nx);
+      })();
+    }, function () { pd.close(); toast("Impossible de lister les fichiers pour le moment."); });
   }
   function goAdmin(t) { S.adminTab = t; viewAdmin(); window.scrollTo(0, 0); }
   function adminHome() {
@@ -1023,6 +1048,7 @@ tr.done td{opacity:.55}
       '<p class="astatus"><b>' + withP + '</b> produits sur ' + A.length + ' ont des photos · <b>' + nImg + '</b> images en ligne</p>' +
       '<div class="acards">' +
       card("import", AICON.photo, "Ajouter des photos", "Récupère les nouvelles photos et fiches spec directement sur SharePoint.", true) +
+      '<button class="acard" id="clean-assets"><span class="aicon">' + AICON.photo + '</span><span class="atitle">Libérer de la place</span><span class="atext">Supprime les fichiers que plus aucun produit n’utilise (restes d’imports, photos retirées).</span></button>' +
       card("stock", AICON.photo, "Importer un fichier de stock", "Fichier Excel avec photos : ajoute les produits manquants, leurs photos et les EAN.") +
       card("products", AICON.edit, "Modifier un produit", "Corriger un nom ou un EAN, ajouter ou retirer une photo, ajouter un produit.") +
       card("visuals", AICON.image, "Images de la page d’accueil", "Couverture et logo des catégories et des marques.") +
@@ -1033,6 +1059,7 @@ tr.done td{opacity:.55}
     $("#sync-auto").onchange = function () { DATA.settings.autoSync = this.checked; markDirty(); };
     $("#sync-go").onclick = function () { syncAll(); };
     $("#exp-pub").onclick = exportPublic;
+    if ($("#clean-assets")) $("#clean-assets").onclick = cleanAssets;
     if (auto && !S.autoSyncDone && (!ls || Date.now() - ls > 20 * 3600 * 1000)) { S.autoSyncDone = 1; setTimeout(function () { if ($("#sync-go") && !S.syncing) { $("#sync-log").insertAdjacentHTML("afterbegin", "<div>Synchronisation automatique du jour…</div>"); syncAll(true); } }, 800); }
   }
   function syncAll(isAuto) {
@@ -1113,6 +1140,7 @@ tr.done td{opacity:.55}
   function editProduct(id) {
     var isNew = !id, a = isNew ? { id: "a" + Date.now().toString(36), g: "N" + Date.now().toString(36), m: "LUMEA", ga: "", n: "", c: "", r: "", e: "", st: "", op: "", path: "", gd: "", ph: [] } : byId(id);
     if (!a) return;
+    var oldIds = (a.ph || []).map(function (p) { return p.a; });
     var groups = {}; arts().forEach(function (b) { groups[b.ga] = 1; });
     var o = document.createElement("div"); o.className = "overlay";
     var tw = isNew ? [] : twins(a);
@@ -1181,7 +1209,7 @@ tr.done td{opacity:.55}
         (function nextF() {
           if (k >= files.length) { msg.textContent = files.length + " fichier(s) ajouté(s). Cliquez sur « Enregistrer », puis publiez."; return; }
           var f = files[k++]; msg.textContent = "Envoi " + k + " / " + files.length + "…";
-          uploadOne(f).then(function (r) { ph.push({ a: r.id, k: kind, x: extOf(f.name), o: f.name }); drawPh(); nextF(); }, function (e) { toast(f.name + " : " + uploadErr(e), 6000); nextF(); });
+          uploadOne(f).then(function (r) { ph.push({ a: r.id, k: kind, x: r.ext || extOf(f.name), o: f.name }); drawPh(); nextF(); }, function (e) { toast(f.name + " : " + uploadErr(e), 6000); nextF(); });
         })();
       };
     }
@@ -1208,13 +1236,38 @@ tr.done td{opacity:.55}
       if (twc) { var t = matchCode(twc).filter(function (b) { return b.id !== a.id; })[0]; if (t) { if (isNew || a.g !== t.g) a.g = t.g; } else { $("#e-err", o).textContent = "Produit jumeau introuvable : vérifiez l’EAN ou la référence."; return; } }
       else if (twins(a).length) a.g = "N" + Date.now().toString(36);
       if (isNew) DATA.articles.push(a);
-      o.remove(); S.dirty++; try { sessionStorage.setItem("phototheque-admin", JSON.stringify({ tab: S.adminTab, f: S.prodFilter, y: window.scrollY })); } catch (e2) { } publishNow("Produit enregistré et publié");
+      o.remove(); S.dirty++; try { sessionStorage.setItem("phototheque-admin", JSON.stringify({ tab: S.adminTab, f: S.prodFilter, y: window.scrollY })); } catch (e2) { } var gone = oldIds.filter(function (x) { return !(a.ph || []).some(function (p) { return p.a === x; }); }), usedNow = usedIds();
+      gone = gone.filter(function (x) { return !usedNow[x]; });
+      (S.assets && S.assets.delete && gone.length ? gone.reduce(function (p, x) { return p.then(function () { return S.assets.delete(x).catch(function () { }); }); }, Promise.resolve()) : Promise.resolve()).then(function () { publishNow("Produit enregistré et publié"); });
     };
   }
   function fld(k, label, val) { return '<label>' + label + '<input id="e-' + k + '" value="' + esc(val) + '"' + (k === "e" ? ' inputmode="numeric" class="num"' : "") + '></label>'; }
   function extOf(n) { var x = (n.split(".").pop() || "jpg").toLowerCase(); return x === "jpeg" ? "jpg" : x; }
   var MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", pdf: "application/pdf" };
-  function uploadOne(f) {
+  function shrinkForUpload(f) {
+    var ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (!/^(jpe?g|png|webp)$/.test(ext) || f.size < 600 * 1024) return Promise.resolve(f);
+    return new Promise(function (res) {
+      var url = URL.createObjectURL(f), img = new Image();
+      img.onload = function () {
+        try {
+          var r = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * r)), hh = Math.max(1, Math.round(img.naturalHeight * r));
+          var c = document.createElement("canvas"); c.width = w; c.height = hh; var x = c.getContext("2d"); x.drawImage(img, 0, 0, w, hh);
+          var alpha = false;
+          if (ext !== "jpg" && ext !== "jpeg") { var d = x.getImageData(0, 0, w, hh).data; for (var i = 3; i < d.length; i += 4 * 17) if (d[i] < 250) { alpha = true; break; } }
+          if (!alpha) { var c2 = document.createElement("canvas"); c2.width = w; c2.height = hh; var x2 = c2.getContext("2d"); x2.fillStyle = "#fff"; x2.fillRect(0, 0, w, hh); x2.drawImage(c, 0, 0); c = c2; }
+          var type = alpha ? "image/png" : "image/jpeg";
+          c.toBlob(function (b) { URL.revokeObjectURL(url); if (!b || b.size >= f.size) return res(f); res(new File([b], f.name.replace(/\.\w+$/, alpha ? ".png" : ".jpg"), { type: type })); }, type, 0.88);
+        } catch (e) { URL.revokeObjectURL(url); res(f); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); res(f); };
+      img.src = url;
+    });
+  }
+  function uploadOne(f0) {
+    return shrinkForUpload(f0).then(function (f) { return uploadRaw(f).then(function (r) { var e = (f.name.split(".").pop() || "").toLowerCase(); return { id: r.id, ext: e === "jpeg" ? "jpg" : e }; }); });
+  }
+  function uploadRaw(f) {
     var t = MIME[(f.name.split(".").pop() || "").toLowerCase()];
     if (!t) return Promise.reject({ code: "unsupported_type" });
     if (f.size > 20 * 1048576) return Promise.reject({ code: "too_large" });
@@ -1444,7 +1497,7 @@ tr.done td{opacity:.55}
                     if (!im) throw { message: f.name + " : image non reçue" };
                     var ext = extOf(f.name), type = im.mimeType || MIME[ext] || "image/jpeg";
                     return uploadOne(new File([b64Blob(im.data, type)], f.name, { type: type })).then(function (up) {
-                      a.ph = a.ph || []; var it = { a: up.id, k: j.k, x: ext === "jpeg" ? "jpg" : ext, o: f.name }; if (j.v) it.v = j.v; a.ph.push(it); got++; nNew++;
+                      a.ph = a.ph || []; var it = { a: up.id, k: j.k, x: up.ext || (ext === "jpeg" ? "jpg" : ext), o: f.name }; if (j.v) it.v = j.v; a.ph.push(it); got++; nNew++;
                     });
                   }).catch(function (e) { say("   × " + f.name + " : " + (e && e.code ? spErr(e) : uploadErr(e) )); if (e && /needs_reauth|server_not_connected|not_in_manifest|approval_required|blocked_by_policy/.test(e.code || "")) throw e; });
                 });
@@ -1488,7 +1541,7 @@ tr.done td{opacity:.55}
                 var im = ((r && r.content) || []).map(function (b) { return b.type === "image" && b.data ? b : (b.resource && b.resource.blob) ? { data: b.resource.blob, mimeType: b.resource.mimeType } : (b.blob ? { data: b.blob, mimeType: b.mimeType } : null); }).filter(Boolean)[0];
                 if (!im) throw { message: f.name + " : image non reçue" };
                 var ext = extOf(f.name), type = im.mimeType || MIME[ext] || "image/jpeg";
-                return uploadOne(new File([b64Blob(im.data, type)], f.name, { type: type })).then(function (up) { a.ph = a.ph || []; a.ph.push({ a: up.id, k: "p", x: ext === "jpeg" ? "jpg" : ext, o: f.name, src: "PHOTOS_PRODUITS" }); got++; nNew++; });
+                return uploadOne(new File([b64Blob(im.data, type)], f.name, { type: type })).then(function (up) { a.ph = a.ph || []; a.ph.push({ a: up.id, k: "p", x: up.ext || (ext === "jpeg" ? "jpg" : ext), o: f.name, src: "PHOTOS_PRODUITS" }); got++; nNew++; });
               }).catch(function (e) { say("   × " + f.name + " : " + (e && e.code ? spErr(e) : uploadErr(e))); if (e && /needs_reauth|server_not_connected|not_in_manifest|approval_required|blocked_by_policy/.test(e.code || "")) throw e; });
             });
           }, Promise.resolve());
@@ -1727,7 +1780,7 @@ tr.done td{opacity:.55}
       }
       var x = ok[i++]; pd.set(i / ok.length, "Envoi " + i + " / " + ok.length + " : " + x.f.name);
       uploadOne(x.f).then(function (r) {
-        x.a.ph = x.a.ph || []; var it = { a: r.id, k: x.k, x: extOf(x.f.name), o: x.f.name }; if (x.v) it.v = x.v; x.a.ph.push(it);
+        x.a.ph = x.a.ph || []; var it = { a: r.id, k: x.k, x: r.ext || extOf(x.f.name), o: x.f.name }; if (x.v) it.v = x.v; x.a.ph.push(it);
         if (i % 10 === 0) stash();
         nextI();
       }, function (e) {
