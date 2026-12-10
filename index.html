@@ -386,7 +386,7 @@ tr.done td{opacity:.55}
   function ident(a) { return a.e || a.r || a.id; }
   function brandClass(m) { return m === "LUMEA" ? "lumea" : m === "X LUMIX" ? "xlumix" : "other"; }
   function hiddenB() { return (DATA.settings && DATA.settings.hidden) || []; }
-  function visible(a) { return hiddenB().indexOf(a.m) < 0; }
+  function visible(a) { return hiddenB().indexOf(a.m) < 0 && (!a.hid || S.inclHid); }
   function arts() { return DATA.articles.filter(visible); }
   function byId(id) { for (var i = 0; i < DATA.articles.length; i++) if (DATA.articles[i].id === id) return DATA.articles[i]; return null; }
   function twins(a) { return DATA.articles.filter(function (b) { return a.g && b.g === a.g && b.id !== a.id && visible(b); }); }
@@ -552,7 +552,8 @@ tr.done td{opacity:.55}
     var P = pool(), cols = {}, mods = {};
     P.forEach(function (a) { var k = colKey(a.c); if (k) cols[k] = (cols[k] || 0) + 1; if (a.ga && catOf(a) !== "EPCS") mods[a.ga] = (mods[a.ga] || 0) + 1; });
     var sel = function (id, label, obj, cur) { var ks = Object.keys(obj).sort(); if (ks.length < 2 && !cur) return ""; return '<div class="fgroup"><span class="flabel">' + label + '</span><select class="field" id="' + id + '" style="min-width:150px"><option value="">Tous</option>' + ks.map(function (k) { return '<option value="' + esc(k) + '"' + (cur === k ? " selected" : "") + '>' + esc(k) + ' (' + obj[k] + ')</option>'; }).join("") + '</select></div>'; };
-    h += sel("fcol", "Couleur", cols, S.f.color) + sel("fmod", "Modèle", mods, S.f.model) + '<span class="spacer"></span>';
+    h += sel("fcol", "Couleur", cols, S.f.color) + sel("fmod", "Modèle", mods, S.f.model);
+    h += '<span class="spacer"></span>';
     h += '<label class="toggle"><input type="checkbox" id="fph"' + (S.f.photos ? " checked" : "") + '> Avec photos</label>';
     box.innerHTML = h;
     $$("[data-cat]", box).forEach(function (b) { b.onclick = function () { setCat(b.getAttribute("data-cat")); }; });
@@ -902,20 +903,114 @@ tr.done td{opacity:.55}
   function viewAdmin() {
     $("#view").innerHTML = '<main id="adminmain"></main>';
     var v = $("#adminmain"), t = S.adminTab;
-    if (["home", "import", "products", "issues", "visuals", "advanced", "prepare", "audit"].indexOf(t) < 0) t = S.adminTab = "home";
+    if (["home", "import", "products", "issues", "visuals", "advanced", "prepare", "audit", "stock"].indexOf(t) < 0) t = S.adminTab = "home";
     var stashed = null; try { stashed = JSON.parse(sessionStorage.getItem(STASH_KEY) || "null"); } catch (e) { }
     var banner = stashed && !S.dirty ? '<div class="banner"><span>Vous aviez fait des changements qui n’ont pas été publiés.</span><button class="btn sm" id="restore">Les récupérer</button><button class="btn sm" id="drop-stash">Les oublier</button></div>' : "";
-    var titles = { audit: ["Contrôle des produits", "Les fichiers manquants sur SharePoint et les problèmes repérés sur le site, produit par produit. Cliquez sur « Modifier » pour corriger."], prepare: ["Préparer les fiches", "Pour chaque produit : photo principale en PNG à fond transparent et sans écriture chinoise, et description en français traduite de la fiche spec."], "import": ["Ajouter des photos", "Le site récupère les nouveaux fichiers directement sur SharePoint et les range sur la bonne fiche produit."], products: ["Modifier un produit", "Cherchez le produit, puis cliquez sur « Modifier »."], issues: ["À vérifier", "Les informations qui semblent fausses ou incomplètes, de la plus importante à la moins importante."], visuals: ["Images de la page d’accueil", "La grande image de chaque catégorie et de chaque marque."], advanced: ["Réglages avancés", "À ne toucher qu’en cas de besoin."] };
+    var titles = { stock: ["Importer un fichier de stock", "Ajoute les produits et les photos d’un fichier Excel de stock ou d’offre, complète et corrige les EAN d’après le fichier."], audit: ["Contrôle des produits", "Les fichiers manquants sur SharePoint et les problèmes repérés sur le site, produit par produit. Cliquez sur « Modifier » pour corriger."], prepare: ["Préparer les fiches", "Pour chaque produit : photo principale en PNG à fond transparent et sans écriture chinoise, et description en français traduite de la fiche spec."], "import": ["Ajouter des photos", "Le site récupère les nouveaux fichiers directement sur SharePoint et les range sur la bonne fiche produit."], products: ["Modifier un produit", "Cherchez le produit, puis cliquez sur « Modifier »."], issues: ["À vérifier", "Les informations qui semblent fausses ou incomplètes, de la plus importante à la moins importante."], visuals: ["Images de la page d’accueil", "La grande image de chaque catégorie et de chaque marque."], advanced: ["Réglages avancés", "À ne toucher qu’en cas de besoin."] };
     if (t === "home") {
       v.innerHTML = banner + '<div class="ahead"><h2>Espace admin</h2><p class="muted">Visible seulement par vous. Rien de ce que vous changez ici n’est vu par les autres tant que vous n’avez pas cliqué sur <b>« Publier pour tout le monde »</b>, en bas de l’écran.</p></div><div id="atab"></div>';
       adminHome();
     } else {
       v.innerHTML = banner + '<button class="btn sm" id="aback">← Retour à l’espace admin</button><div class="ahead"><h2>' + titles[t][0] + '</h2><p class="muted">' + titles[t][1] + '</p></div><div id="atab"></div>';
       $("#aback").onclick = function () { S.adminTab = "home"; viewAdmin(); window.scrollTo(0, 0); };
-      ({ issues: tabAudit, audit: tabAudit, prepare: tabPrepare, "import": tabImport, products: tabProducts, issues: tabIssues, visuals: tabVisuals, advanced: tabSettings })[t]();
+      ({ stock: tabStock, issues: tabAudit, audit: tabAudit, prepare: tabPrepare, "import": tabImport, products: tabProducts, issues: tabIssues, visuals: tabVisuals, advanced: tabSettings })[t]();
     }
     if ($("#restore")) $("#restore").onclick = function () { DATA = stashed.d; S.dirty = 1; renderSavebar(); viewAdmin(); toast("Changements récupérés. Pensez à publier."); };
     if ($("#drop-stash")) $("#drop-stash").onclick = function () { unstash(); viewAdmin(); };
+  }
+  function tabStock() {
+    var el = $("#atab");
+    el.innerHTML = '<div class="panel"><p style="margin-top:0">Déposez un fichier Excel de stock ou d’offre : une ligne par référence, avec une colonne <b>Référence</b> et si possible <b>EAN</b>, <b>Désignation</b>, <b>Marque</b>, <b>Gamme</b>, <b>Caractéristiques</b>, <b>Statut</b>, et la photo dans la ligne.</p><ul class="small muted"><li>les produits absents de la photothèque sont ajoutés, avec leur photo ;</li><li>les EAN manquants sont complétés ;</li><li>les produits sans photo reçoivent celle du fichier ;</li><li>si un EAN diffère, c’est celui du fichier qui est gardé.</li></ul><p class="small muted">Rien n’est supprimé et les photos déjà en place ne sont pas touchées.</p><label class="btn primary">Choisir le fichier Excel<input type="file" id="stk-f" accept=".xlsx" class="hidden"></label><div id="stk-log" class="small" style="margin-top:12px;white-space:pre-wrap;max-height:420px;overflow:auto"></div></div>';
+    $("#stk-f").onchange = function () { if (this.files[0]) runStock(this.files[0]); };
+  }
+  function runStock(file) {
+    var log = $("#stk-log"), say = function (t) { log.textContent += t + "\n"; log.scrollTop = 1e9; };
+    if (!window.XLSX || !window.JSZip) { say("Lecteur Excel indisponible : rechargez la page."); return; }
+    say("Lecture de " + file.name + "…");
+    var NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    var zip, wb, sheetIdx = -1, rows = null, hr = -1, base = 0;
+    function txt(p) { var f = zip.file(p); return f ? f.async("string") : Promise.resolve(""); }
+    function xml(s) { return new DOMParser().parseFromString(s, "application/xml"); }
+    function res(dir, t) { var out = []; (dir + t).split("/").forEach(function (x) { if (x === "..") out.pop(); else if (x && x !== ".") out.push(x); }); return out.join("/"); }
+    function rels(p) { var dir = p.replace(/[^/]+$/, ""); return txt(dir + "_rels/" + p.split("/").pop() + ".rels").then(function (s) { var m = {}; if (!s) return m; Array.prototype.forEach.call(xml(s).getElementsByTagName("Relationship"), function (r) { var t = r.getAttribute("Target"); m[r.getAttribute("Id")] = t.charAt(0) === "/" ? t.slice(1) : res(dir, t); }); return m; }); }
+    file.arrayBuffer().then(function (buf) {
+      wb = XLSX.read(buf, { type: "array" });
+      return JSZip.loadAsync(buf);
+    }).then(function (z) {
+      zip = z;
+      wb.SheetNames.some(function (n, i) {
+        var ws = wb.Sheets[n]; if (!ws["!ref"]) return false;
+        var r = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "", blankrows: true });
+        for (var k = 0; k < Math.min(15, r.length); k++) if (r[k].some(function (c) { return /^r[ée]f[ée]rence/i.test(String(c).trim()); })) { sheetIdx = i; rows = r; hr = k; base = XLSX.utils.decode_range(ws["!ref"]).s.r; return true; }
+        return false;
+      });
+      if (sheetIdx < 0) throw { message: "aucune colonne « Référence » trouvée" };
+      return Promise.all([txt("xl/workbook.xml"), rels("xl/workbook.xml")]);
+    }).then(function (a) {
+      var sh = xml(a[0]).getElementsByTagName("sheet")[sheetIdx], rid = sh && (sh.getAttribute("r:id") || sh.getAttributeNS(NS_R, "id"));
+      var sp = a[1][rid]; if (!sp) return {};
+      return rels(sp).then(function (sr) {
+        var dp = Object.keys(sr).map(function (k) { return sr[k]; }).filter(function (t) { return /drawings\/drawing/.test(t); })[0];
+        if (!dp) return {};
+        return Promise.all([txt(dp), rels(dp)]).then(function (b) {
+          var d = xml(b[0]), map = {}, an = [];
+          ["twoCellAnchor", "oneCellAnchor"].forEach(function (t) { an = an.concat([].slice.call(d.getElementsByTagNameNS("*", t))); });
+          an.forEach(function (x) { var fr = x.getElementsByTagNameNS("*", "from")[0], bl = x.getElementsByTagNameNS("*", "blip")[0]; if (!fr || !bl) return; var rw = +fr.getElementsByTagNameNS("*", "row")[0].textContent, emb = bl.getAttribute("r:embed") || bl.getAttributeNS(NS_R, "embed"); if (b[1][emb]) (map[rw] = map[rw] || []).push(b[1][emb]); });
+          return map;
+        });
+      });
+    }).then(function (imgMap) {
+      var H = rows[hr].map(function (c) { return norm(String(c)).trim(); }), sub = rows[hr + 1] || [];
+      var col = function (re) { for (var i = 0; i < H.length; i++) if (re.test(H[i])) return i; return -1; };
+      var cR = col(/^reference/), cD = col(/^designation|^nom|^produit|^description/), cM = col(/^marque|^licence|^brand/), cG = col(/^gamme|^ligne|^modele/), cC = col(/^caracteristique|^couleur|^coloris/), cE = col(/^ean$|^ean[^a-z]|^gencod|^ean colis/), cS = col(/^statut/), cT = -1;
+      sub.forEach(function (c, i) { if (/^total$/i.test(String(c).trim())) cT = i; }); if (cT < 0) cT = col(/^stock|^qte|^quantite/);
+      var s = function (r, c) { return c >= 0 && r[c] != null ? String(r[c]).trim() : ""; };
+      var items = [];
+      for (var k = hr + 1; k < rows.length; k++) {
+        var r = rows[k], ref = s(r, cR); if (!ref || /^(rouen|le havre|total)$/i.test(ref)) continue;
+        var ev = cE >= 0 ? r[cE] : ""; ev = typeof ev === "number" ? String(Math.round(ev)) : String(ev || "").replace(/\s/g, "");
+        items.push({ row: base + k, ref: ref, des: s(r, cD), m: s(r, cM), ga: s(r, cG), car: s(r, cC), e: ev, st: s(r, cS), q: cT >= 0 ? Number(r[cT]) : NaN });
+      }
+      say(items.length + " références lues, " + Object.keys(imgMap).length + " photos dans le fichier.");
+      var nk = function (x) { return String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+      var byR = {}, byE = {}; DATA.articles.forEach(function (a) { if (a.r) byR[nk(a.r)] = a; if (a.e) byE[String(a.e)] = a; });
+      var brands = Object.keys(DATA.settings.brands || {});
+      var BR = { XLUMIX: "X LUMIX", "X LUMIX": "X LUMIX", LUMEA: "LUMEA" };
+      function brand(m) { var u = m.toUpperCase().trim(); if (!u || /FOURNIR/.test(u)) return "Sans marque"; if (BR[u]) return BR[u]; var ex = brands.filter(function (b) { return b.toUpperCase() === u; })[0]; return ex || m.toLowerCase().replace(/(^|[\s-])\S/g, function (x) { return x.toUpperCase(); }).replace(/ (De|Des|Du|La|Le|Et) /g, function (x) { return x.toLowerCase(); }); }
+      function cat(m, des) { if (m === "X LUMIX" || m === "LUMEA") return "EPCS"; if (/parfum/i.test(m + " " + des) || /eau de (toilette|parfum)/i.test(des)) return "Parfums"; if (/(^|\s)(sac (à main|bandouli|hobo|cabas|pochette|shopping)|cabas|pochette|portefeuille|porte-monnaie|besace|sac à main)/i.test(des)) return "Maroquinerie"; return "Bagagerie"; }
+      function color(it) { var c = it.car.replace(/^couleur\s*:?\s*/i, "").replace(/\s+ok$/i, "").trim(); if (c && /^couleur/i.test(it.car)) return c; var m2 = /((?:\s[A-ZÀ-Ü']{2,})+)$/.exec(" " + it.des); return m2 ? m2[1].trim().toLowerCase().replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); }) : (c || ""); }
+      var nNew = 0, nEan = 0, nPh = 0, nSt = 0, conflicts = [], i = 0;
+      function hasPhoto(a) { return (a.ph || []).some(function (q) { return (q.k === "p" || q.k === "v") && !q.v; }); }
+      function next() {
+        if (i >= items.length) return Promise.resolve();
+        var it = items[i++];
+        var a = byR[nk(it.ref)] || (/^\d{8,14}$/.test(it.e) ? byE[it.e] : null), isNew = !a;
+        if (isNew) {
+          var m = brand(it.m), c = color(it), id = "k" + Date.now().toString(36) + i;
+          var n = it.des; if (c && n.toUpperCase().endsWith(c.toUpperCase())) n = n.slice(0, n.length - c.length).trim();
+          a = { id: id, g: "K" + id, m: m, ga: it.ga, n: n, c: c, r: it.ref, e: /^\d{8,14}$/.test(it.e) ? it.e : "", st: "", op: "", path: "", gd: "", ph: [], ty: cat(m, it.des) };
+          DATA.articles.push(a); byR[nk(it.ref)] = a; if (a.e) byE[a.e] = a; nNew++;
+          if (!DATA.settings.brands[m]) DATA.settings.brands[m] = { cover: "", logo: "", tag: "" };
+          if (!DATA.settings.cats[a.ty]) DATA.settings.cats[a.ty] = { cover: "", logo: "", tag: "" };
+        } else {
+          if (!a.e && /^\d{8,14}$/.test(it.e)) { a.e = it.e; nEan++; }
+          else if (a.e && /^\d{8,14}$/.test(it.e) && String(a.e) !== it.e) { conflicts.push(it.ref + " : " + a.e + " remplacé par " + it.e); a.e = it.e; nEan++; }
+          if (!a.ga && it.ga) a.ga = it.ga;
+        }
+        var pics = imgMap[it.row] || [];
+        if (hasPhoto(a) || !pics.length) return Promise.resolve().then(next);
+        var p = pics[0], ext = (p.split(".").pop() || "png").toLowerCase(); ext = ext === "jpeg" ? "jpg" : ext;
+        if (!/^(jpg|png|gif|webp)$/.test(ext)) return Promise.resolve().then(next);
+        return zip.file(p).async("blob").then(function (b) {
+          return uploadOne(new File([b], it.ref + "." + ext, { type: MIME[ext] || "image/png" }));
+        }).then(function (up) { a.ph = a.ph || []; a.ph.push({ a: up.id, k: "p", x: ext, o: it.ref + "." + ext, zh: 0, src: "stock" }); nPh++; if (nPh % 20 === 0) { say("… " + nPh + " photos ajoutées"); stash(); } }, function (e) { say("   × photo " + it.ref + " : " + uploadErr(e)); }).then(next);
+      }
+      return next().then(function () {
+        say("\nTerminé : " + nNew + " produits ajoutés, " + nPh + " photos ajoutées, " + nEan + " EAN complétés ou corrigés.");
+        if (conflicts.length) say("\nEAN corrigés d’après le fichier (" + conflicts.length + ") :\n" + conflicts.join("\n"));
+        if (nNew || nPh || nEan) { markDirty(); stash(); say("\nPublication…"); publishNow("Fichier de stock importé"); }
+      });
+    }).catch(function (e) { say("Import impossible : " + ((e && e.message) || e)); });
   }
   function goAdmin(t) { S.adminTab = t; viewAdmin(); window.scrollTo(0, 0); }
   function adminHome() {
@@ -928,6 +1023,7 @@ tr.done td{opacity:.55}
       '<p class="astatus"><b>' + withP + '</b> produits sur ' + A.length + ' ont des photos · <b>' + nImg + '</b> images en ligne</p>' +
       '<div class="acards">' +
       card("import", AICON.photo, "Ajouter des photos", "Récupère les nouvelles photos et fiches spec directement sur SharePoint.", true) +
+      card("stock", AICON.photo, "Importer un fichier de stock", "Fichier Excel avec photos : ajoute les produits manquants, leurs photos et les EAN.") +
       card("products", AICON.edit, "Modifier un produit", "Corriger un nom ou un EAN, ajouter ou retirer une photo, ajouter un produit.") +
       card("visuals", AICON.image, "Images de la page d’accueil", "Couverture et logo des catégories et des marques.") +
       card("prepare", AICON.check, "Préparer les fiches", "Cacher les photos avec texte chinois, choisir la photo principale (PNG détouré en priorité) et écrire la description en français.") +
@@ -948,15 +1044,15 @@ tr.done td{opacity:.55}
     Promise.all([C.use("mcp"), C.use("sample")]).then(function (r) {
       var mcp = r[0], sample = r[1];
       if (!mcp) return end("Le connecteur Microsoft 365 n’est pas disponible dans cette vue.");
-      var list = arts().filter(function (a) { return a.path; });
-      say("1/3 · Import des nouveaux fichiers (" + list.length + " produits)…");
-      spImport(mcp, list, say, function () { return stop; }, function (i, n, a) { prog("Import " + i + " / " + n + " : " + (a.r || a.n)); }).then(function (imp) {
+      var list = arts().filter(function (a) { return a.path; }), noPath = DATA.articles.filter(function (a) { return !a.path && a.r && hiddenB().indexOf(a.m) < 0 && !own(a).length; });
+      say("1/3 · Import des nouveaux fichiers (" + (list.length + noPath.length) + " produits)…");
+      spImport(mcp, list.concat(noPath), say, function () { return stop; }, function (i, n, a) { prog("Import " + i + " / " + n + " : " + (a.r || a.n)); }).then(function (imp) {
         say("Import : " + imp.nNew + " fichiers ajoutés, " + imp.touched.length + " produits mis à jour.");
         if (stop) { if (imp.nNew) { markDirty(); publishNow("Synchronisation partielle"); } return end("Synchronisation arrêtée."); }
         if (imp.fatal) say("L’import n’a pas pu aller jusqu’au bout, on prépare quand même les fiches déjà importées.");
         if (isAuto) { sample = null; say("2/3 · Préparation (assistant Claude) non lancée en automatique pour économiser les crédits : cliquez sur « Tout synchroniser » quand il y a de nouvelles photos."); }
         else if (!sample) say("2/3 · Préparation impossible : l’assistant Claude n’est pas disponible dans cette vue.");
-        var step2 = sample ? (say("2/3 · Préparation des fiches…"), prepareRun(sample, list, { cover: true, desc: true, redo: false }, function (t) { prog(t.replace(/^[•\s]+/, "")); if (!/^\s/.test(t)) return; say(t); }, function () { return stop; })) : Promise.resolve({ changed: 0 });
+        var step2 = sample ? (say("2/3 · Préparation des fiches…"), prepareRun(sample, list.concat(noPath), { cover: true, desc: true, redo: false }, function (t) { prog(t.replace(/^[•\s]+/, "")); if (!/^\s/.test(t)) return; say(t); }, function () { return stop; })) : Promise.resolve({ changed: 0 });
         step2.then(function (p) {
           if (sample) say("Fiches préparées : " + p.changed + " (" + (S.aiCalls || 0) + " demandes à l’assistant)." + (p.stopped ? " (interrompu : relancez pour finir, ce qui est fait est gardé)" : ""));
           if (p.changed) { markDirty(); stash(); }
@@ -998,10 +1094,10 @@ tr.done td{opacity:.55}
     var f = S.prodFilter || (S.prodFilter = { q: "", noph: false });
     $("#atab").innerHTML = '<div class="row" style="margin-bottom:14px"><input class="field" style="max-width:420px;font-size:16px;padding:12px 14px" id="pq" placeholder="EAN, référence ou nom du produit" value="' + esc(f.q) + '"><label class="small"><input type="checkbox" id="pnoph"' + (f.noph ? " checked" : "") + '> Seulement les produits sans photo</label><span class="spacer"></span><button class="btn" id="padd">+ Ajouter un produit</button></div><div id="plist"></div>';
     var draw = function () {
-      var L = (f.q.trim() ? search(f.q) : arts()).filter(function (a) { return !f.noph || !own(a).length; });
+      S.inclHid = 1; var L = (f.q.trim() ? search(f.q) : arts()).filter(function (a) { return !f.noph || !own(a).length; }); S.inclHid = 0;
       $("#plist").innerHTML = !L.length ? '<div class="empty">Aucun produit trouvé.</div>' : '<div class="plist">' + L.slice(0, 60).map(function (a) {
         var p = own(a)[0];
-        return '<div class="prow"><div class="ithumb">' + (p ? imgTag(p.a) : "") + '</div><div class="pinfo"><strong>' + esc(a.n || "(sans nom)") + '</strong><span class="muted small">' + esc([a.m, a.c].filter(Boolean).join(" · ")) + '</span><span class="num small">' + esc(a.e || "EAN manquant") + ' · ' + esc(a.r || "réf. manquante") + '</span></div>' +
+        return '<div class="prow"><div class="ithumb">' + (p ? imgTag(p.a) : "") + '</div><div class="pinfo"><strong>' + esc(a.n || "(sans nom)") + (a.hid ? ' <span class="small warnt">(caché)</span>' : "") + '</strong><span class="muted small">' + esc([a.m, a.c].filter(Boolean).join(" · ")) + '</span><span class="num small">' + esc(a.e || "EAN manquant") + ' · ' + esc(a.r || "réf. manquante") + '</span></div>' +
           '<span class="small ' + (own(a).length ? "muted" : "warnt") + '">' + (own(a).length ? own(a).length + " image" + (own(a).length > 1 ? "s" : "") : "Pas de photo") + '</span><button class="btn sm primary" data-edit="' + a.id + '">Modifier</button></div>';
       }).join("") + '</div>' + (L.length > 60 ? '<p class="muted small">Précisez la recherche pour voir les ' + (L.length - 60) + ' autres.</p>' : "");
       bindEdit();
@@ -1021,7 +1117,7 @@ tr.done td{opacity:.55}
     var o = document.createElement("div"); o.className = "overlay";
     var tw = isNew ? [] : twins(a);
     o.innerHTML = '<div class="dialog editor" role="dialog" aria-modal="true" aria-label="Modifier le produit"><div class="row" style="justify-content:space-between;align-items:flex-start"><h3 style="font-size:22px">' + (isNew ? "Nouveau produit" : esc(a.n || "Produit")) + '</h3><button class="btn sm" id="e-x" aria-label="Fermer">✕</button></div>' +
-      '<fieldset><legend>Informations</legend><div class="form">' + fld("n", "Nom du produit", a.n) + fld("e", "EAN (13 chiffres)", a.e) + fld("r", "Référence", a.r) + fld("c", "Couleur", a.c) + '</div></fieldset>' +
+      '<fieldset><legend>Informations</legend><div class="form">' + fld("n", "Nom du produit", a.n) + fld("e", "EAN (13 chiffres)", a.e) + fld("r", "Référence", a.r) + fld("c", "Couleur", a.c) + '<label class="small" style="align-self:end"><input type="checkbox" id="e-hid"' + (a.hid ? " checked" : "") + '> Caché (n’apparaît pas sur le site)</label>' + '</div></fieldset>' +
       '<fieldset><legend>Classement</legend><div class="form">' +
       '<label>Catégorie<input id="e-ty" list="lcats" value="' + esc(catOf(a)) + '"><datalist id="lcats">' + cats().concat(["Bagagerie", "EPCS", "Jouets", "Papeterie"]).filter(function (v, i, A) { return A.indexOf(v) === i; }).map(function (c) { return '<option value="' + esc(c) + '">'; }).join("") + '</datalist></label>' +
       '<label>Marque<input id="e-m" list="lbrands" value="' + esc(a.m) + '"><datalist id="lbrands">' + allBrands().map(function (m) { return '<option value="' + esc(m) + '">'; }).join("") + '</datalist></label>' +
@@ -1101,7 +1197,7 @@ tr.done td{opacity:.55}
       var clash = arts().filter(function (b) { return b.id !== a.id && e && b.e === e; });
       if (clash.length && !confirm("Cet EAN est déjà utilisé par : " + clash.map(function (b) { return b.m + " " + (b.r || b.n); }).join(", ") + ". Continuer ?")) return;
       if (!v("n") && !r && !e) { $("#e-err", o).textContent = "Indiquez au moins un nom, un EAN ou une référence."; return; }
-      a.n = v("n"); a.m = v("m"); a.ty = v("ty") || "EPCS"; a.ga = v("ga"); a.c = v("c"); a.e = e; a.r = r; a.st = v("st"); a.ph = ph;
+      if ($("#e-hid", o).checked) a.hid = 1; else delete a.hid; a.n = v("n"); a.m = v("m"); a.ty = v("ty") || "EPCS"; a.ga = v("ga"); a.c = v("c"); a.e = e; a.r = r; a.st = v("st"); a.ph = ph;
       if (cvSel) { a.cv = cvSel; a.pin = 1; }
       var dt = $("#e-desc", o).value.trim(), dp = $("#e-pts", o).value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
       var old = a.desc ? JSON.stringify(a.desc) : "", nw = (dt || dp.length) ? { t: dt, pts: dp } : null;
@@ -1362,7 +1458,7 @@ tr.done td{opacity:.55}
       });
     }
     var extraMap = null;
-    function nk(s) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+    function nk(s) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^(LUMIX|LUM|X)(?=[A-Z0-9]{4})/, ""); }
     function extraFolders() {
       if (extraMap) return Promise.resolve(extraMap);
       var srcs = DATA.settings.extraSrc || ["IML/DESK MARKETING/PHOTOS_PRODUITS/LUMIX", "IML/DESK MARKETING/PHOTOS_PRODUITS"];
@@ -1370,12 +1466,12 @@ tr.done td{opacity:.55}
       return srcs.reduce(function (p, s) { return p.then(function () { return spList(mcp, "file:///" + spDrive() + "/" + s).then(function (items) { items.forEach(function (x) { if (x.dir && !extraMap[nk(x.name)]) extraMap[nk(x.name)] = x; }); }, function (e) { say("   PHOTOS_PRODUITS illisible (" + s + ") : " + spErr(e)); }); }); }, Promise.resolve()).then(function () { say("Recherche aussi dans PHOTOS_PRODUITS : " + Object.keys(extraMap).length + " dossiers produits."); return extraMap; });
     }
     function findExtra(m, r) {
-      var n = nk(r); if (n.length < 5) return null; if (m[n]) return m[n];
+      var n = nk(r); if (n.length < 4) return null; if (m[n]) return m[n];
       var best = null;
-      Object.keys(m).forEach(function (k) { if (k.length >= 6 && n.indexOf(k) === 0 && (!best || k.length > nk(best.name).length)) best = m[k]; });
+      Object.keys(m).forEach(function (k) { if (k.length >= 5 && n.indexOf(k) === 0 && (!best || k.length > nk(best.name).length)) best = m[k]; });
       if (best) return best;
       var base = r.lastIndexOf("-") > 0 ? nk(r.slice(0, r.lastIndexOf("-"))) : "";
-      if (base.length >= 6) { if (m[base]) return m[base]; Object.keys(m).forEach(function (k) { if (!best && k.length >= 6 && k.indexOf(base) === 0) best = m[k]; }); }
+      if (base.length >= 5) { if (m[base]) return m[base]; Object.keys(m).forEach(function (k) { if (!best && k.length >= 5 && k.indexOf(base) === 0) best = m[k]; }); }
       return best;
     }
     function doExtra(a) {
@@ -1403,7 +1499,7 @@ tr.done td{opacity:.55}
       function next() {
         if (stopped() || idx >= list.length) return resolve({ touched: touched, nNew: nNew, nSkip: nSkip, missing: missing, stopped: stopped() });
         var a = list[idx++]; onProgress(idx, list.length, a);
-        doArticle(a).then(function () { return doExtra(a); }, function (e) { if (e && /needs_reauth|server_not_connected|not_in_manifest|approval_required|blocked_by_policy|selection_required/.test(e.code || "")) throw e; return doExtra(a); }).then(function () { if (idx % 5 === 0) stash(); next(); }, function (e) {
+        (a.path ? doArticle(a) : Promise.resolve()).then(function () { return doExtra(a); }, function (e) { if (e && /needs_reauth|server_not_connected|not_in_manifest|approval_required|blocked_by_policy|selection_required/.test(e.code || "")) throw e; return doExtra(a); }).then(function () { if (idx % 5 === 0) stash(); next(); }, function (e) {
           if (e && /needs_reauth|server_not_connected|not_in_manifest|approval_required|blocked_by_policy|selection_required/.test(e.code || "")) {
             fatal = e; say("Arrêt : " + spErr(e)); return resolve({ touched: touched, nNew: nNew, nSkip: nSkip, missing: missing, stopped: true, fatal: e });
           }
