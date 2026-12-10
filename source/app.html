@@ -517,7 +517,7 @@ tr.done td{opacity:.55}
   var COLFR = { black: "Noir", noir: "Noir", white: "Blanc", blanc: "Blanc", silver: "Argent", argent: "Argent", navy: "Marine", marine: "Marine", red: "Rouge", rouge: "Rouge", pink: "Rose", rose: "Rose", blue: "Bleu", bleu: "Bleu", green: "Vert", vert: "Vert", grey: "Gris", gray: "Gris", gris: "Gris", champagne: "Champagne", ivory: "Ivoire", ivoire: "Ivoire", yellow: "Jaune", jaune: "Jaune", orange: "Orange", "pink gold": "Rose gold", "rose gold": "Rose gold", sapin: "Sapin", beige: "Beige", brown: "Marron", marron: "Marron", "dark red": "Bordeaux", bordeaux: "Bordeaux", purple: "Violet", violet: "Violet", lime: "Lime", mint: "Menthe", menthe: "Menthe" };
   function pool() { return arts().filter(function (a) { return (!S.f.cat || catOf(a) === S.f.cat) && (!S.f.brand || a.m === S.f.brand); }); }
   function filtered(list) {
-    return list.filter(function (a) { return (!S.f.cat || catOf(a) === S.f.cat) && (!S.f.brand || a.m === S.f.brand) && (!S.f.color || colKey(a.c) === S.f.color) && (!S.f.model || a.ga === S.f.model) && (!S.f.gamme || (a.ga || "À classer") === S.f.gamme) && (!S.f.photos || displayPhotos(a, true, true).list.length); });
+    return list.filter(function (a) { return (!S.f.cat || catOf(a) === S.f.cat) && (!S.f.brand || a.m === S.f.brand) && (!S.f.color || colKey(a.c) === S.f.color) && (!S.f.stk || (S.f.stk === "1" ? a.dispo === 1 : a.dispo === 0)) && (!S.f.model || a.ga === S.f.model) && (!S.f.gamme || (a.ga || "À classer") === S.f.gamme) && (!S.f.photos || displayPhotos(a, true, true).list.length); });
   }
   function setCat(c) { S.f.cat = c; S.f.color = ""; S.f.model = ""; if (S.f.brand && brands().indexOf(S.f.brand) < 0) S.f.brand = ""; S.f.gamme = ""; renderFilters(); renderResults(); }
   function setBrand(m) { S.f.brand = m; S.f.gamme = ""; S.f.color = ""; S.f.model = ""; if (m && !S.f.cat) { var c = arts().filter(function (a) { return a.m === m; }).map(catOf); if (c.every(function (x) { return x === c[0]; })) S.f.cat = c[0]; } renderFilters(); renderResults(); }
@@ -552,12 +552,15 @@ tr.done td{opacity:.55}
     var P = pool(), cols = {}, mods = {};
     P.forEach(function (a) { var k = colKey(a.c); if (k) cols[k] = (cols[k] || 0) + 1; if (a.ga && catOf(a) !== "EPCS") mods[a.ga] = (mods[a.ga] || 0) + 1; });
     var sel = function (id, label, obj, cur) { var ks = Object.keys(obj).sort(); if (ks.length < 2 && !cur) return ""; return '<div class="fgroup"><span class="flabel">' + label + '</span><select class="field" id="' + id + '" style="min-width:150px"><option value="">Tous</option>' + ks.map(function (k) { return '<option value="' + esc(k) + '"' + (cur === k ? " selected" : "") + '>' + esc(k) + ' (' + obj[k] + ')</option>'; }).join("") + '</select></div>'; };
-    h += sel("fcol", "Couleur", cols, S.f.color) + sel("fmod", "Modèle", mods, S.f.model) + '<span class="spacer"></span>';
+    h += sel("fcol", "Couleur", cols, S.f.color) + sel("fmod", "Modèle", mods, S.f.model);
+    if (P.some(function (a) { return a.dispo === 0 || a.dispo === 1; })) h += '<div class="fgroup"><span class="flabel">Stock</span><select class="field" id="fstk"><option value="">Tous</option><option value="1"' + (S.f.stk === "1" ? " selected" : "") + '>Disponible</option><option value="0"' + (S.f.stk === "0" ? " selected" : "") + '>En rupture</option></select></div>';
+    h += '<span class="spacer"></span>';
     h += '<label class="toggle"><input type="checkbox" id="fph"' + (S.f.photos ? " checked" : "") + '> Avec photos</label>';
     box.innerHTML = h;
     $$("[data-cat]", box).forEach(function (b) { b.onclick = function () { setCat(b.getAttribute("data-cat")); }; });
     $$("[data-brand]", box).forEach(function (b) { b.onclick = function () { setBrand(b.getAttribute("data-brand")); }; });
     $$("[data-g]", box).forEach(function (b) { b.onclick = function () { S.f.gamme = b.getAttribute("data-g"); renderFilters(); renderResults(); }; });
+    if ($("#fstk")) $("#fstk").onchange = function () { S.f.stk = this.value; renderResults(); };
     if ($("#fcol")) $("#fcol").onchange = function () { S.f.color = this.value; renderResults(); };
     if ($("#fmod")) $("#fmod").onchange = function () { S.f.model = this.value; renderResults(); };
     $("#fph").onchange = function () { S.f.photos = this.checked; renderResults(); };
@@ -902,20 +905,116 @@ tr.done td{opacity:.55}
   function viewAdmin() {
     $("#view").innerHTML = '<main id="adminmain"></main>';
     var v = $("#adminmain"), t = S.adminTab;
-    if (["home", "import", "products", "issues", "visuals", "advanced", "prepare", "audit"].indexOf(t) < 0) t = S.adminTab = "home";
+    if (["home", "import", "products", "issues", "visuals", "advanced", "prepare", "audit", "stock"].indexOf(t) < 0) t = S.adminTab = "home";
     var stashed = null; try { stashed = JSON.parse(sessionStorage.getItem(STASH_KEY) || "null"); } catch (e) { }
     var banner = stashed && !S.dirty ? '<div class="banner"><span>Vous aviez fait des changements qui n’ont pas été publiés.</span><button class="btn sm" id="restore">Les récupérer</button><button class="btn sm" id="drop-stash">Les oublier</button></div>' : "";
-    var titles = { audit: ["Contrôle des produits", "Les fichiers manquants sur SharePoint et les problèmes repérés sur le site, produit par produit. Cliquez sur « Modifier » pour corriger."], prepare: ["Préparer les fiches", "Pour chaque produit : photo principale en PNG à fond transparent et sans écriture chinoise, et description en français traduite de la fiche spec."], "import": ["Ajouter des photos", "Le site récupère les nouveaux fichiers directement sur SharePoint et les range sur la bonne fiche produit."], products: ["Modifier un produit", "Cherchez le produit, puis cliquez sur « Modifier »."], issues: ["À vérifier", "Les informations qui semblent fausses ou incomplètes, de la plus importante à la moins importante."], visuals: ["Images de la page d’accueil", "La grande image de chaque catégorie et de chaque marque."], advanced: ["Réglages avancés", "À ne toucher qu’en cas de besoin."] };
+    var titles = { stock: ["Importer un fichier de stock", "Ajoute les produits et les photos d’un fichier Excel de stock ou d’offre, complète les EAN et note la disponibilité."], audit: ["Contrôle des produits", "Les fichiers manquants sur SharePoint et les problèmes repérés sur le site, produit par produit. Cliquez sur « Modifier » pour corriger."], prepare: ["Préparer les fiches", "Pour chaque produit : photo principale en PNG à fond transparent et sans écriture chinoise, et description en français traduite de la fiche spec."], "import": ["Ajouter des photos", "Le site récupère les nouveaux fichiers directement sur SharePoint et les range sur la bonne fiche produit."], products: ["Modifier un produit", "Cherchez le produit, puis cliquez sur « Modifier »."], issues: ["À vérifier", "Les informations qui semblent fausses ou incomplètes, de la plus importante à la moins importante."], visuals: ["Images de la page d’accueil", "La grande image de chaque catégorie et de chaque marque."], advanced: ["Réglages avancés", "À ne toucher qu’en cas de besoin."] };
     if (t === "home") {
       v.innerHTML = banner + '<div class="ahead"><h2>Espace admin</h2><p class="muted">Visible seulement par vous. Rien de ce que vous changez ici n’est vu par les autres tant que vous n’avez pas cliqué sur <b>« Publier pour tout le monde »</b>, en bas de l’écran.</p></div><div id="atab"></div>';
       adminHome();
     } else {
       v.innerHTML = banner + '<button class="btn sm" id="aback">← Retour à l’espace admin</button><div class="ahead"><h2>' + titles[t][0] + '</h2><p class="muted">' + titles[t][1] + '</p></div><div id="atab"></div>';
       $("#aback").onclick = function () { S.adminTab = "home"; viewAdmin(); window.scrollTo(0, 0); };
-      ({ issues: tabAudit, audit: tabAudit, prepare: tabPrepare, "import": tabImport, products: tabProducts, issues: tabIssues, visuals: tabVisuals, advanced: tabSettings })[t]();
+      ({ stock: tabStock, issues: tabAudit, audit: tabAudit, prepare: tabPrepare, "import": tabImport, products: tabProducts, issues: tabIssues, visuals: tabVisuals, advanced: tabSettings })[t]();
     }
     if ($("#restore")) $("#restore").onclick = function () { DATA = stashed.d; S.dirty = 1; renderSavebar(); viewAdmin(); toast("Changements récupérés. Pensez à publier."); };
     if ($("#drop-stash")) $("#drop-stash").onclick = function () { unstash(); viewAdmin(); };
+  }
+  function tabStock() {
+    var el = $("#atab");
+    el.innerHTML = '<div class="panel"><p style="margin-top:0">Déposez un fichier Excel de stock ou d’offre : une ligne par référence, avec une colonne <b>Référence</b> et si possible <b>EAN</b>, <b>Désignation</b>, <b>Marque</b>, <b>Gamme</b>, <b>Caractéristiques</b>, <b>Statut</b>, et la photo dans la ligne.</p><ul class="small muted"><li>les produits absents de la photothèque sont ajoutés, avec leur photo ;</li><li>les EAN manquants sont complétés ;</li><li>les produits sans photo reçoivent celle du fichier ;</li><li>la disponibilité (Disponible / Rupture) est notée pour le filtre « Stock ».</li></ul><p class="small muted">Rien n’est supprimé et les photos déjà en place ne sont pas touchées.</p><label class="btn primary">Choisir le fichier Excel<input type="file" id="stk-f" accept=".xlsx" class="hidden"></label><div id="stk-log" class="small" style="margin-top:12px;white-space:pre-wrap;max-height:420px;overflow:auto"></div></div>';
+    $("#stk-f").onchange = function () { if (this.files[0]) runStock(this.files[0]); };
+  }
+  function runStock(file) {
+    var log = $("#stk-log"), say = function (t) { log.textContent += t + "\n"; log.scrollTop = 1e9; };
+    if (!window.XLSX || !window.JSZip) { say("Lecteur Excel indisponible : rechargez la page."); return; }
+    say("Lecture de " + file.name + "…");
+    var NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    var zip, wb, sheetIdx = -1, rows = null, hr = -1, base = 0;
+    function txt(p) { var f = zip.file(p); return f ? f.async("string") : Promise.resolve(""); }
+    function xml(s) { return new DOMParser().parseFromString(s, "application/xml"); }
+    function res(dir, t) { var out = []; (dir + t).split("/").forEach(function (x) { if (x === "..") out.pop(); else if (x && x !== ".") out.push(x); }); return out.join("/"); }
+    function rels(p) { var dir = p.replace(/[^/]+$/, ""); return txt(dir + "_rels/" + p.split("/").pop() + ".rels").then(function (s) { var m = {}; if (!s) return m; Array.prototype.forEach.call(xml(s).getElementsByTagName("Relationship"), function (r) { var t = r.getAttribute("Target"); m[r.getAttribute("Id")] = t.charAt(0) === "/" ? t.slice(1) : res(dir, t); }); return m; }); }
+    file.arrayBuffer().then(function (buf) {
+      wb = XLSX.read(buf, { type: "array" });
+      return JSZip.loadAsync(buf);
+    }).then(function (z) {
+      zip = z;
+      wb.SheetNames.some(function (n, i) {
+        var ws = wb.Sheets[n]; if (!ws["!ref"]) return false;
+        var r = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "", blankrows: true });
+        for (var k = 0; k < Math.min(15, r.length); k++) if (r[k].some(function (c) { return /^r[ée]f[ée]rence/i.test(String(c).trim()); })) { sheetIdx = i; rows = r; hr = k; base = XLSX.utils.decode_range(ws["!ref"]).s.r; return true; }
+        return false;
+      });
+      if (sheetIdx < 0) throw { message: "aucune colonne « Référence » trouvée" };
+      return Promise.all([txt("xl/workbook.xml"), rels("xl/workbook.xml")]);
+    }).then(function (a) {
+      var sh = xml(a[0]).getElementsByTagName("sheet")[sheetIdx], rid = sh && (sh.getAttribute("r:id") || sh.getAttributeNS(NS_R, "id"));
+      var sp = a[1][rid]; if (!sp) return {};
+      return rels(sp).then(function (sr) {
+        var dp = Object.keys(sr).map(function (k) { return sr[k]; }).filter(function (t) { return /drawings\/drawing/.test(t); })[0];
+        if (!dp) return {};
+        return Promise.all([txt(dp), rels(dp)]).then(function (b) {
+          var d = xml(b[0]), map = {}, an = [];
+          ["twoCellAnchor", "oneCellAnchor"].forEach(function (t) { an = an.concat([].slice.call(d.getElementsByTagNameNS("*", t))); });
+          an.forEach(function (x) { var fr = x.getElementsByTagNameNS("*", "from")[0], bl = x.getElementsByTagNameNS("*", "blip")[0]; if (!fr || !bl) return; var rw = +fr.getElementsByTagNameNS("*", "row")[0].textContent, emb = bl.getAttribute("r:embed") || bl.getAttributeNS(NS_R, "embed"); if (b[1][emb]) (map[rw] = map[rw] || []).push(b[1][emb]); });
+          return map;
+        });
+      });
+    }).then(function (imgMap) {
+      var H = rows[hr].map(function (c) { return norm(String(c)).trim(); }), sub = rows[hr + 1] || [];
+      var col = function (re) { for (var i = 0; i < H.length; i++) if (re.test(H[i])) return i; return -1; };
+      var cR = col(/^reference/), cD = col(/^designation|^nom|^produit|^description/), cM = col(/^marque|^licence|^brand/), cG = col(/^gamme|^ligne|^modele/), cC = col(/^caracteristique|^couleur|^coloris/), cE = col(/^ean$|^ean[^a-z]|^gencod|^ean colis/), cS = col(/^statut/), cT = -1;
+      sub.forEach(function (c, i) { if (/^total$/i.test(String(c).trim())) cT = i; }); if (cT < 0) cT = col(/^stock|^qte|^quantite/);
+      var s = function (r, c) { return c >= 0 && r[c] != null ? String(r[c]).trim() : ""; };
+      var items = [];
+      for (var k = hr + 1; k < rows.length; k++) {
+        var r = rows[k], ref = s(r, cR); if (!ref || /^(rouen|le havre|total)$/i.test(ref)) continue;
+        var ev = cE >= 0 ? r[cE] : ""; ev = typeof ev === "number" ? String(Math.round(ev)) : String(ev || "").replace(/\s/g, "");
+        items.push({ row: base + k, ref: ref, des: s(r, cD), m: s(r, cM), ga: s(r, cG), car: s(r, cC), e: ev, st: s(r, cS), q: cT >= 0 ? Number(r[cT]) : NaN });
+      }
+      say(items.length + " références lues, " + Object.keys(imgMap).length + " photos dans le fichier.");
+      var nk = function (x) { return String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+      var byR = {}, byE = {}; DATA.articles.forEach(function (a) { if (a.r) byR[nk(a.r)] = a; if (a.e) byE[String(a.e)] = a; });
+      var brands = Object.keys(DATA.settings.brands || {});
+      var BR = { XLUMIX: "X LUMIX", "X LUMIX": "X LUMIX", LUMEA: "LUMEA" };
+      function brand(m) { var u = m.toUpperCase().trim(); if (!u || /FOURNIR/.test(u)) return "Sans marque"; if (BR[u]) return BR[u]; var ex = brands.filter(function (b) { return b.toUpperCase() === u; })[0]; return ex || m.toLowerCase().replace(/(^|[\s-])\S/g, function (x) { return x.toUpperCase(); }).replace(/ (De|Des|Du|La|Le|Et) /g, function (x) { return x.toLowerCase(); }); }
+      function cat(m, des) { if (m === "X LUMIX" || m === "LUMEA") return "EPCS"; if (/parfum/i.test(m + " " + des) || /eau de (toilette|parfum)/i.test(des)) return "Parfums"; if (/(^|\s)(sac (à main|bandouli|hobo|cabas|pochette|shopping)|cabas|pochette|portefeuille|porte-monnaie|besace|sac à main)/i.test(des)) return "Maroquinerie"; return "Bagagerie"; }
+      function color(it) { var c = it.car.replace(/^couleur\s*:?\s*/i, "").replace(/\s+ok$/i, "").trim(); if (c && /^couleur/i.test(it.car)) return c; var m2 = /((?:\s[A-ZÀ-Ü']{2,})+)$/.exec(" " + it.des); return m2 ? m2[1].trim().toLowerCase().replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); }) : (c || ""); }
+      var nNew = 0, nEan = 0, nPh = 0, nSt = 0, conflicts = [], i = 0;
+      function hasPhoto(a) { return (a.ph || []).some(function (q) { return (q.k === "p" || q.k === "v") && !q.v; }); }
+      function next() {
+        if (i >= items.length) return Promise.resolve();
+        var it = items[i++];
+        var a = byR[nk(it.ref)] || (/^\d{8,14}$/.test(it.e) ? byE[it.e] : null), isNew = !a;
+        if (isNew) {
+          var m = brand(it.m), c = color(it), id = "k" + Date.now().toString(36) + i;
+          var n = it.des; if (c && n.toUpperCase().endsWith(c.toUpperCase())) n = n.slice(0, n.length - c.length).trim();
+          a = { id: id, g: "K" + id, m: m, ga: it.ga, n: n, c: c, r: it.ref, e: /^\d{8,14}$/.test(it.e) ? it.e : "", st: "", op: "", path: "", gd: "", ph: [], ty: cat(m, it.des) };
+          DATA.articles.push(a); byR[nk(it.ref)] = a; if (a.e) byE[a.e] = a; nNew++;
+          if (!DATA.settings.brands[m]) DATA.settings.brands[m] = { cover: "", logo: "", tag: "" };
+          if (!DATA.settings.cats[a.ty]) DATA.settings.cats[a.ty] = { cover: "", logo: "", tag: "" };
+        } else {
+          if (!a.e && /^\d{8,14}$/.test(it.e)) { a.e = it.e; nEan++; }
+          else if (a.e && /^\d{8,14}$/.test(it.e) && String(a.e) !== it.e) conflicts.push(it.ref + " : EAN " + a.e + " dans la photothèque, " + it.e + " dans le fichier");
+          if (!a.ga && it.ga) a.ga = it.ga;
+        }
+        if (it.st) { var d = /dispo/i.test(it.st) ? 1 : /rupture|epuis|épuis/i.test(it.st) ? 0 : null; if (d !== null) { a.dispo = d; nSt++; } }
+        if (!isNaN(it.q)) a.stk = it.q;
+        var pics = imgMap[it.row] || [];
+        if (hasPhoto(a) || !pics.length) return Promise.resolve().then(next);
+        var p = pics[0], ext = (p.split(".").pop() || "png").toLowerCase(); ext = ext === "jpeg" ? "jpg" : ext;
+        if (!/^(jpg|png|gif|webp)$/.test(ext)) return Promise.resolve().then(next);
+        return zip.file(p).async("blob").then(function (b) {
+          return uploadOne(new File([b], it.ref + "." + ext, { type: MIME[ext] || "image/png" }));
+        }).then(function (up) { a.ph = a.ph || []; a.ph.push({ a: up.id, k: "p", x: ext, o: it.ref + "." + ext, zh: 0, src: "stock" }); nPh++; if (nPh % 20 === 0) { say("… " + nPh + " photos ajoutées"); stash(); } }, function (e) { say("   × photo " + it.ref + " : " + uploadErr(e)); }).then(next);
+      }
+      return next().then(function () {
+        say("\nTerminé : " + nNew + " produits ajoutés, " + nPh + " photos ajoutées, " + nEan + " EAN complétés, disponibilité notée pour " + nSt + " produits.");
+        if (conflicts.length) say("\nEAN différents à vérifier (" + conflicts.length + ") :\n" + conflicts.join("\n"));
+        if (nNew || nPh || nEan || nSt) { markDirty(); stash(); say("\nPublication…"); publishNow("Fichier de stock importé"); }
+      });
+    }).catch(function (e) { say("Import impossible : " + ((e && e.message) || e)); });
   }
   function goAdmin(t) { S.adminTab = t; viewAdmin(); window.scrollTo(0, 0); }
   function adminHome() {
@@ -928,6 +1027,7 @@ tr.done td{opacity:.55}
       '<p class="astatus"><b>' + withP + '</b> produits sur ' + A.length + ' ont des photos · <b>' + nImg + '</b> images en ligne</p>' +
       '<div class="acards">' +
       card("import", AICON.photo, "Ajouter des photos", "Récupère les nouvelles photos et fiches spec directement sur SharePoint.", true) +
+      card("stock", AICON.photo, "Importer un fichier de stock", "Fichier Excel avec photos : ajoute les produits manquants, leurs photos, les EAN et la disponibilité.") +
       card("products", AICON.edit, "Modifier un produit", "Corriger un nom ou un EAN, ajouter ou retirer une photo, ajouter un produit.") +
       card("visuals", AICON.image, "Images de la page d’accueil", "Couverture et logo des catégories et des marques.") +
       card("prepare", AICON.check, "Préparer les fiches", "Cacher les photos avec texte chinois, choisir la photo principale (PNG détouré en priorité) et écrire la description en français.") +
