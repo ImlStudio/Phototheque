@@ -13,7 +13,7 @@ def public(p):
 arts, need, imgmap, missing = [], [], {}, []
 for a in d['articles']:
     if a.get('m') in hidden: continue
-    a = {k: v for k, v in a.items() if k not in ('flags', 'au', 'spec', 'dsrc', 'dlock', 'cvAuto')}
+    a = {k: v for k, v in a.items() if k not in ('flags', 'au', 'spec', 'dsrc', 'dlock', 'cvAuto', 'stk')}
     a['ph'] = [p for p in a.get('ph', []) if public(p)]
     for p in a['ph']:
         ext = (p.get('x') or 'jpg').lower()
