@@ -128,7 +128,7 @@ h3{font-size:16px;font-weight:700;margin:0}
 .card-img{position:relative;aspect-ratio:1;background:var(--studio);cursor:pointer;border:0;padding:0;display:block;width:100%}
 .card-img img{position:absolute;inset:8%;width:84%;height:84%;object-fit:contain;mix-blend-mode:multiply}
 .card-img .brandtag{position:absolute;left:10px;top:10px}
-.card{position:relative}.selbox{position:absolute;right:10px;top:10px;z-index:2;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.92);border:1px solid var(--line,#ddd);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer}.selbox input{width:16px;height:16px;margin:0}
+.card{position:relative}.card.nophoto{opacity:.45;filter:grayscale(1)}.card.nophoto:hover{opacity:.8}.selbox{position:absolute;right:10px;top:10px;z-index:2;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.92);border:1px solid var(--line,#ddd);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer}.selbox input{width:16px;height:16px;margin:0}
 .selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:50;background:#111;color:#fff;border-radius:14px;padding:10px 12px 10px 18px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25);flex-wrap:wrap;max-width:94vw}.selbar .btn{background:#fff;color:#111;border-color:#fff}.selbar .alink{color:#fff;text-decoration:underline;background:none;border:0;cursor:pointer}
 .card-img .count{position:absolute;right:10px;top:10px;background:rgba(14,23,38,.82);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;font-variant-numeric:tabular-nums}
 .card-img .twinflag{position:absolute;left:10px;bottom:10px;background:var(--warn-soft);color:var(--warn);font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
@@ -386,7 +386,9 @@ tr.done td{opacity:.55}
   function ident(a) { return a.e || a.r || a.id; }
   function brandClass(m) { return m === "LUMEA" ? "lumea" : m === "X LUMIX" ? "xlumix" : "other"; }
   function hiddenB() { return (DATA.settings && DATA.settings.hidden) || []; }
-  function visible(a) { return hiddenB().indexOf(a.m) < 0 && (!a.hid || S.inclHid); }
+  function ownPh(a) { return (a.ph || []).some(function (p) { return (p.k === "p" || p.k === "v") && !p.v && pubOK(p); }); }
+  function hasPh(a) { return ownPh(a) || (!!a.g && DATA.articles.some(function (b) { return b !== a && b.g === a.g && hiddenB().indexOf(b.m) < 0 && !b.hid && ownPh(b); })); }
+  function visible(a) { return hiddenB().indexOf(a.m) < 0 && (!a.hid || S.inclHid) && (S.canEdit || hasPh(a)); }
   function arts() { return DATA.articles.filter(visible); }
   function byId(id) { for (var i = 0; i < DATA.articles.length; i++) if (DATA.articles[i].id === id) return DATA.articles[i]; return null; }
   function twins(a) { return DATA.articles.filter(function (b) { return a.g && b.g === a.g && b.id !== a.id && visible(b); }); }
@@ -567,7 +569,7 @@ tr.done td{opacity:.55}
   function imgTag(id) { return '<img loading="lazy" alt="" src="' + blobUrl(id) + '">'; }
   function card(a) {
     var dp = displayPhotos(a, true, true), first = dp.list[0], n = own(a).length;
-    return '<article class="card"><button class="card-img" data-open="' + a.id + '" aria-label="Voir ' + esc(a.n) + '">' +
+    return '<article class="card' + (hasPh(a) ? "" : " nophoto") + '"><button class="card-img" data-open="' + a.id + '" aria-label="Voir ' + esc(a.n) + '">' +
       (first ? imgTag(first.p.a) : noImg()) +
       '</button><label class="selbox" title="Sélectionner"><input type="checkbox" data-sel="' + a.id + '"' + (S.sel[a.id] ? " checked" : "") + '> Sélectionner</label>' +
       '<div class="card-body"><button class="card-name" data-open="' + a.id + '">' + esc(a.n || "(sans nom)") + '</button>' +
