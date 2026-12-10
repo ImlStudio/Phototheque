@@ -1361,11 +1361,49 @@ tr.done td{opacity:.55}
         throw e;
       });
     }
+    var extraMap = null;
+    function nk(s) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+    function extraFolders() {
+      if (extraMap) return Promise.resolve(extraMap);
+      var srcs = DATA.settings.extraSrc || ["IML/DESK MARKETING/PHOTOS_PRODUITS/LUMIX", "IML/DESK MARKETING/PHOTOS_PRODUITS"];
+      extraMap = {};
+      return srcs.reduce(function (p, s) { return p.then(function () { return spList(mcp, "file:///" + spDrive() + "/" + s).then(function (items) { items.forEach(function (x) { if (x.dir && !extraMap[nk(x.name)]) extraMap[nk(x.name)] = x; }); }, function (e) { say("   PHOTOS_PRODUITS illisible (" + s + ") : " + spErr(e)); }); }); }, Promise.resolve()).then(function () { say("Recherche aussi dans PHOTOS_PRODUITS : " + Object.keys(extraMap).length + " dossiers produits."); return extraMap; });
+    }
+    function findExtra(m, r) {
+      var n = nk(r); if (n.length < 5) return null; if (m[n]) return m[n];
+      var best = null;
+      Object.keys(m).forEach(function (k) { if (k.length >= 6 && n.indexOf(k) === 0 && (!best || k.length > nk(best.name).length)) best = m[k]; });
+      if (best) return best;
+      var base = r.lastIndexOf("-") > 0 ? nk(r.slice(0, r.lastIndexOf("-"))) : "";
+      if (base.length >= 6) { if (m[base]) return m[base]; Object.keys(m).forEach(function (k) { if (!best && k.length >= 6 && k.indexOf(base) === 0) best = m[k]; }); }
+      return best;
+    }
+    function doExtra(a) {
+      if (!a.r || (a.ph || []).some(function (q) { return (q.k === "p" || q.k === "v") && !q.v; })) return Promise.resolve();
+      return extraFolders().then(function (m) {
+        var fo = findExtra(m, a.r); if (!fo) return;
+        var got = 0;
+        return walk(fo.uri, 1).then(function (files) {
+          return files.filter(function (f) { return IMG_RE.test(f.name) && f.size <= 20 * 1048576; }).slice(0, 30).reduce(function (p2, f) {
+            return p2.then(function () {
+              if (stopped()) return;
+              if ((a.ph || []).some(function (q) { return q.o === f.name && q.k === "p"; })) { nSkip++; return; }
+              return spCall(mcp, { uri: f.uri }).then(function (r) {
+                var im = ((r && r.content) || []).map(function (b) { return b.type === "image" && b.data ? b : (b.resource && b.resource.blob) ? { data: b.resource.blob, mimeType: b.resource.mimeType } : (b.blob ? { data: b.blob, mimeType: b.mimeType } : null); }).filter(Boolean)[0];
+                if (!im) throw { message: f.name + " : image non reçue" };
+                var ext = extOf(f.name), type = im.mimeType || MIME[ext] || "image/jpeg";
+                return uploadOne(new File([b64Blob(im.data, type)], f.name, { type: type })).then(function (up) { a.ph = a.ph || []; a.ph.push({ a: up.id, k: "p", x: ext === "jpeg" ? "jpg" : ext, o: f.name, src: "PHOTOS_PRODUITS" }); got++; nNew++; });
+              }).catch(function (e) { say("   × " + f.name + " : " + (e && e.code ? spErr(e) : uploadErr(e))); if (e && /needs_reauth|server_not_connected|not_in_manifest|approval_required|blocked_by_policy/.test(e.code || "")) throw e; });
+            });
+          }, Promise.resolve());
+        }).then(function () { if (got) { a.xs = fo.name; if (touched.indexOf(a) < 0) touched.push(a); say("• " + a.r + " : " + got + " photos trouvées dans PHOTOS_PRODUITS / " + fo.name); } });
+      }).catch(function (e) { if (e && /needs_reauth|server_not_connected|not_in_manifest|approval_required|blocked_by_policy/.test(e.code || "")) throw e; say("   × PHOTOS_PRODUITS " + a.r + " : " + spErr(e)); });
+    }
     return new Promise(function (resolve) {
       function next() {
         if (stopped() || idx >= list.length) return resolve({ touched: touched, nNew: nNew, nSkip: nSkip, missing: missing, stopped: stopped() });
         var a = list[idx++]; onProgress(idx, list.length, a);
-        doArticle(a).then(function () { if (idx % 5 === 0) stash(); next(); }, function (e) {
+        doArticle(a).then(function () { return doExtra(a); }, function (e) { if (e && /needs_reauth|server_not_connected|not_in_manifest|approval_required|blocked_by_policy|selection_required/.test(e.code || "")) throw e; return doExtra(a); }).then(function () { if (idx % 5 === 0) stash(); next(); }, function (e) {
           if (e && /needs_reauth|server_not_connected|not_in_manifest|approval_required|blocked_by_policy|selection_required/.test(e.code || "")) {
             fatal = e; say("Arrêt : " + spErr(e)); return resolve({ touched: touched, nNew: nNew, nSkip: nSkip, missing: missing, stopped: true, fatal: e });
           }
