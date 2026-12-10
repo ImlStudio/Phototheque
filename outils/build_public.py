@@ -23,6 +23,9 @@ for a in d['articles']:
         else: missing.append(p['a'])
     if a.get('cv') and not any(p['a'] == a['cv'] for p in a['ph']): a.pop('cv')
     arts.append(a)
+# produits sans aucune photo publique (ni la leur, ni celle d'un jumeau) : non publiés
+_withph = {x.get('g') for x in arts if x['ph'] and x.get('g')}
+arts = [x for x in arts if x['ph'] or (x.get('g') and x.get('g') in _withph)]
 settings = {k: v for k, v in d['settings'].items() if k in ('spBase', 'brands', 'cats', 'hidden')}
 for kind in ('brands', 'cats'):
     for name, vs in (settings.get(kind) or {}).items():
