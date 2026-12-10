@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Photothèque produits</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/500.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/600.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-condensed@5/600.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-condensed@5/700.css"><style id="css">:root{
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Photothèque produits</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet"><style id="css">:root{
   --bg:#ECEEF2; --surface:#FFFFFF; --surface-2:#F6F7F9; --ink:#0E1726; --ink-2:#465266; --ink-3:#7C8799;
   --line:#D8DDE5; --line-2:#E9ECF1;
   --hero:#0E1726; --hero-ink:#F3F5F8; --hero-2:#9AA6B8; --hero-line:#26324A;
@@ -364,64 +364,6 @@ tr.done td{opacity:.55}
 @media (max-width:620px){.audrow{flex-wrap:wrap}.audrow .iact{flex-direction:row;width:100%}}
 .zhtag{position:absolute;left:6px;top:28px;background:var(--bad);color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px}
 .syncbox{margin-bottom:16px;border-color:var(--signal)}
-
-/* ---- refonte : papier, encre, pétrole ---- */
-:root:not(#_){--bg:#F4F4F2;--surface:#FFFFFF;--surface-2:#F8F8F6;--ink:#1D2024;--ink-2:#4D535A;--ink-3:#80868D;--line:#D7D8D3;--line-2:#E7E7E3;
-  --hero:#FFFFFF;--hero-ink:#1D2024;--hero-2:#4D535A;--hero-line:#D7D8D3;--signal:#0D5662;--signal-ink:#FFFFFF;--signal-soft:#DDEBEC;--laser:#D8342C;
-  --lumea:#0D5662;--xlumix:#1D2024;--mark:#F5C518;--studio:#FFFFFF;--shadow:0 12px 32px rgba(29,32,36,.14);--r-lg:10px;--r-md:6px;--r-sm:4px;color-scheme:light}
-body{font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;letter-spacing:0;background:var(--bg)}
-h1,h2,h3,.bname,.brand,.card-name,.sheet h2{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;font-stretch:normal}
-h2{font-weight:600;font-size:24px;letter-spacing:-.005em}
-.top{background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line)}
-.brand{font-weight:700;font-size:18px;letter-spacing:0}
-.nav a{border-radius:0;padding:8px 2px;margin-right:18px;color:var(--ink-3);border-bottom:2px solid transparent}
-.nav a:hover{background:none;color:var(--ink)}
-.nav a[aria-current="page"]{background:none;color:var(--ink);border-bottom-color:var(--ink)}
-.hero{background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line)}
-.hero::after{display:none}
-.hero-in{padding:36px 24px 28px}
-.hero h1{font-size:clamp(28px,3.4vw,40px);font-weight:600;line-height:1.1;letter-spacing:-.01em;max-width:none;margin:0 0 6px}
-.hero p.lede{color:var(--ink-2);font-size:15px;margin:0 0 20px}
-.hero-meta{display:none}
-.scan{border-radius:var(--r-md)!important;border:1.5px solid var(--ink)!important;box-shadow:none!important;background:var(--surface)}
-.scan:focus-within{outline:3px solid var(--mark);outline-offset:2px}
-.scan-laser{box-shadow:none}
-.scan:focus-within .scan-laser{animation:none}
-.scan input{font-size:22px;font-weight:400}
-.filters{background:var(--bg);border-bottom:1px solid var(--line)}
-.flabel{text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:500;color:var(--ink-3)}
-.seg{border-radius:var(--r-md);padding:2px;background:var(--surface)}
-.seg button{border-radius:4px;font-weight:500;color:var(--ink-2)}
-.seg button[aria-pressed="true"],.seg button[data-brand="LUMEA"][aria-pressed="true"],.seg button[data-brand="X LUMIX"][aria-pressed="true"]{background:var(--ink);color:#fff}
-select.field,input.field,.field{border-radius:var(--r-md)}
-.btn{border-radius:var(--r-md);font-weight:500}
-.btn.primary{background:var(--signal);border-color:var(--signal)}
-.section-head{margin:4px 0 14px}
-.btiles{gap:16px}
-.btile,.btile.lumea,.btile.xlumix,.btile.other,.btile.cat{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);min-height:0;display:flex;flex-direction:column;box-shadow:none}
-.btile .bpics,.btile .bcover{position:relative;inset:auto;height:220px;width:100%;transform:none!important}
-.btile .bshade{display:none}
-.btile .btext{position:static;padding:14px 18px 16px;border-top:1px solid var(--line-2)}
-.btile .bname{font-size:28px;font-weight:600;line-height:1.05;letter-spacing:-.01em;color:var(--ink)}
-.btile:hover{border-color:var(--ink)}
-.btile:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
-.btile.plain .btext{border-top:0}
-.btile.plain{min-height:120px;justify-content:flex-end}
-.card{border-radius:var(--r-md);box-shadow:none;transition:border-color .15s}
-.card:hover{transform:none;box-shadow:none;border-color:var(--ink-3)}
-.card-name{font-size:16px;font-weight:600;line-height:1.2}
-.card-meta{color:var(--ink-2)}
-.card-codes b{font-weight:400}
-.selbox{left:8px;right:auto;top:8px;padding:4px 6px;border-radius:4px;font-size:0;gap:0;background:rgba(255,255,255,.9)}
-.selbox input{width:18px;height:18px;accent-color:var(--ink)}
-.card:has(.selbox input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--mark)}
-.selbar{background:var(--mark);color:var(--ink);border-radius:var(--r-md);box-shadow:0 8px 24px rgba(29,32,36,.18)}
-.selbar .btn{background:var(--ink);color:#fff;border-color:var(--ink)}
-.selbar .alink{color:var(--ink)}
-.sheet{border-radius:var(--r-lg)}
-.chip,.chip.lumea,.chip.xlumix,.chip.other{background:var(--line-2);color:var(--ink-2);border-radius:4px;letter-spacing:0;font-weight:600}
-:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><div id="root"></div><script id="data" type="application/json">__DATA__</script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script id="app">(function () {
   "use strict";
   // ---------- état ----------
@@ -516,7 +458,7 @@ select.field,input.field,.field{border-radius:var(--r-md)}
   function shell() {
     document.getElementById("root").innerHTML =
       '<header class="top"><div class="top-in">' +
-      '<div class="brand"><span class="brand-mark" aria-hidden="true"></span>IML Group</div>' +
+      '<div class="brand"><span class="brand-mark" aria-hidden="true"></span>PHOTOTHÈQUE</div>' +
       '<nav class="nav" aria-label="Sections"><a href="#recherche">Rechercher</a><a href="#liste">Liste d’EAN</a><a href="#admin" id="nav-admin" class="hidden">Admin</a></nav>' +
       '<span class="spacer"></span></div></header><div id="view"></div><div id="savebar"></div>';
   }
@@ -607,10 +549,10 @@ select.field,input.field,.field{border-radius:var(--r-md)}
     var withPh = arts().filter(function (a) { return own(a).length; }).length;
     var nPh = arts().reduce(function (s, a) { return s + own(a).length; }, 0);
     $("#view").innerHTML =
-      '<section class="hero"><div class="hero-in"><h1>Photothèque IML</h1>' +
-      '<p class="lede">Cherchez un produit par EAN, référence ou nom.</p>' +
-      '<div class="scan"><div class="scan-bars" aria-hidden="true"><span class="scan-laser"></span></div><input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="EAN, référence ou nom" aria-label="EAN, référence ou nom du produit"><button class="clear" id="qclear" aria-label="Effacer la recherche">✕</button></div>' +
-      '<div class="hero-meta"><span><b>' + arts().length + '</b> produits</span><span><b>' + withPh + '</b> avec photos</span><span><b>' + nPh + '</b> images</span></div></div></section>' +
+      '<section class="hero"><div class="hero-in"><h1>Toutes les photos produits, en un scan.</h1>' +
+      '<p class="lede">Tapez ou scannez un EAN, une référence ou quelques mots du nom. Toutes les marques sont cherchées ensemble.</p>' +
+      '<div class="scan"><div class="scan-bars" aria-hidden="true"><span class="scan-laser"></span></div><input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="3701755350408, XM-BLEN500-SLV, blender…" aria-label="EAN, référence ou nom du produit"><button class="clear" id="qclear" aria-label="Effacer la recherche">✕</button></div>' +
+      '</div></section>' +
       '<div class="filters"><div class="filters-in" id="filters"></div></div>' + wrapMain('<div id="results"></div>');
     var q = $("#q"); q.value = S.q;
     if (!("ontouchstart" in window)) q.focus();
@@ -645,9 +587,9 @@ select.field,input.field,.field{border-radius:var(--r-md)}
     var dp = displayPhotos(a, true, true), first = dp.list[0], n = own(a).length;
     return '<article class="card' + (hasPh(a) ? "" : " nophoto") + '"><button class="card-img" data-open="' + a.id + '" aria-label="Voir ' + esc(a.n) + '">' +
       (first ? imgTag(first.p.a) : noImg()) +
-      '</button><label class="selbox" title="Ajouter à la sélection"><input type="checkbox" aria-label="Ajouter à la sélection" data-sel="' + a.id + '"' + (S.sel[a.id] ? " checked" : "") + '></label>' +
+      '</button><label class="selbox" title="Sélectionner"><input type="checkbox" data-sel="' + a.id + '"' + (S.sel[a.id] ? " checked" : "") + '> Sélectionner</label>' +
       '<div class="card-body"><button class="card-name" data-open="' + a.id + '">' + esc(a.n || "(sans nom)") + '</button>' +
-      '<div class="card-meta">' + esc([a.c, a.ga].filter(Boolean).join(", ")) + '</div>' +
+      '<div class="card-meta">' + esc([a.c, a.ga].filter(Boolean).join(" · ")) + '</div>' +
       '<div class="card-codes num">' + (a.e ? '<span><b>EAN</b>' + esc(a.e) + '</span>' : "") + (a.r ? '<span><b>Réf</b>' + esc(a.r) + '</span>' : "") + '</div>' +
       '<div class="card-actions"><button class="btn sm primary" data-zip="' + a.id + '"' + (dp.list.length ? "" : " disabled") + '>' + ICON.dl + 'Photos</button>' +
       (DATA.settings.spBase && a.path ? '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(spLink(a)) + '" title="Packaging, notices, certificats">' + ICON.ext + 'Dossier</a>' : "") + '</div></div></article>';
@@ -673,7 +615,7 @@ select.field,input.field,.field{border-radius:var(--r-md)}
     }
     if (!q && !S.f.gamme && !S.f.photos && !S.f.brand && !S.f.color && !S.f.model && S.f.cat) {
       // une catégorie choisie : ses marques
-      box.innerHTML = '<div class="section-head"><h2>' + esc(S.f.cat) + '</h2><button class="btn sm" id="allcats">Toutes les catégories</button></div><div class="btiles">' +
+      box.innerHTML = '<div class="section-head"><h2>' + esc(S.f.cat) + '</h2><button class="btn sm" id="allcats">← Toutes les catégories</button></div><div class="btiles">' +
         brands().map(function (m) { return bigTile("brands", m, arts().filter(function (a) { return a.m === m && catOf(a) === S.f.cat; }), brandClass(m), "data-btile"); }).join("") + '</div>';
       $$("[data-btile]").forEach(function (t) { t.onclick = function () { setBrand(t.getAttribute("data-btile")); }; });
       $("#allcats").onclick = function () { setCat(""); };
@@ -681,7 +623,7 @@ select.field,input.field,.field{border-radius:var(--r-md)}
     }
     if (false) {
       // une marque choisie : ses gammes
-      box.innerHTML = '<div class="section-head"><h2>' + esc(S.f.brand) + ' : les gammes</h2><button class="btn sm" id="allbrands">Toutes les marques</button></div><div class="tiles">' +
+      box.innerHTML = '<div class="section-head"><h2>' + esc(S.f.brand) + ' : les gammes</h2><button class="btn sm" id="allbrands">← Toutes les marques</button></div><div class="tiles">' +
         gammes().map(function (g) {
           var items = arts().filter(function (a) { return (a.ga || "À classer") === g[0] && a.m === S.f.brand; });
           var pics = pickPics(items, 3);
@@ -697,7 +639,7 @@ select.field,input.field,.field{border-radius:var(--r-md)}
     var r = filtered(q ? search(q) : arts().slice().sort(function (x, y) { return (own(y).length ? 1 : 0) - (own(x).length ? 1 : 0) || x.n.localeCompare(y.n); }));
     if (!r.length) { box.innerHTML = '<div class="empty">' + (q ? 'Aucun produit ne correspond à « ' + esc(q) + ' »' : "Aucun produit") + (S.f.brand || S.f.gamme || S.f.photos ? " avec ces filtres. Retirez un filtre pour élargir." : ". Vérifiez le code, ou essayez un mot du nom.") + '</div>'; return; }
     var title = q ? r.length + ' résultat' + (r.length > 1 ? "s" : "") : esc(S.f.gamme || S.f.brand || S.f.cat || "Produits");
-    box.innerHTML = '<div class="section-head"><h2>' + title + '</h2><div class="row">' + (!q && S.f.brand ? '<button class="btn sm" id="allbrands2">Marques</button>' : "") + (!q && S.f.cat && !S.f.brand ? '<button class="btn sm" id="allcats">Toutes les catégories</button>' : "") + (r.length > 1 ? '<button class="btn sm" id="zipall">' + ICON.dl + 'Tout télécharger</button>' : "") + '</div></div><div class="cards">' + r.slice(0, 120).map(card).join("") + '</div>' +
+    box.innerHTML = '<div class="section-head"><h2>' + title + '</h2><div class="row">' + (!q && S.f.brand ? '<button class="btn sm" id="allbrands2">← Marques</button>' : "") + (!q && S.f.cat && !S.f.brand ? '<button class="btn sm" id="allcats">← Toutes les catégories</button>' : "") + (r.length > 1 ? '<button class="btn sm" id="zipall">' + ICON.dl + 'Tout télécharger</button>' : "") + '</div></div><div class="cards">' + r.slice(0, 120).map(card).join("") + '</div>' +
       (r.length > 120 ? '<p class="muted small" style="margin-top:14px">' + (r.length - 120) + ' autres produits : précisez la recherche.</p>' : "");
     if ($("#allcats")) $("#allcats").onclick = function () { setCat(""); };
     if ($("#allbrands2")) $("#allbrands2").onclick = function () { setBrand(""); };
