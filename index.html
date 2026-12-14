@@ -938,8 +938,15 @@ tr.done td{opacity:.55}
   }
   function tabStock() {
     var el = $("#atab");
-    el.innerHTML = '<div class="panel"><p style="margin-top:0">Déposez un fichier Excel de stock ou d’offre : une ligne par référence, avec une colonne <b>Référence</b> et si possible <b>EAN</b>, <b>Désignation</b>, <b>Marque</b>, <b>Gamme</b>, <b>Caractéristiques</b>, <b>Statut</b>, et la photo dans la ligne.</p><ul class="small muted"><li>les produits absents de la photothèque sont ajoutés, avec leur photo ;</li><li>les EAN manquants sont complétés ;</li><li>les produits sans photo reçoivent celle du fichier ;</li><li>si un EAN diffère, c’est celui du fichier qui est gardé.</li></ul><p class="small muted">Rien n’est supprimé et les photos déjà en place ne sont pas touchées.</p><label class="btn primary">Choisir le fichier Excel<input type="file" id="stk-f" accept=".xlsx" class="hidden"></label><div id="stk-log" class="small" style="margin-top:12px;white-space:pre-wrap;max-height:420px;overflow:auto"></div></div>';
+    el.innerHTML = '<div class="panel"><p style="margin-top:0">Déposez un fichier Excel de stock ou d’offre : une ligne par référence, avec une colonne <b>Référence</b> et si possible <b>EAN</b>, <b>Désignation</b>, <b>Marque</b>, <b>Gamme</b>, <b>Caractéristiques</b>, <b>Statut</b>, et la photo dans la ligne.</p><ul class="small muted"><li>les produits absents de la photothèque sont ajoutés, avec leur photo ;</li><li>les EAN manquants sont complétés ;</li><li>les produits sans photo reçoivent celle du fichier ;</li><li>si un EAN diffère, c’est celui du fichier qui est gardé.</li></ul><p class="small muted">Rien n’est supprimé et les photos déjà en place ne sont pas touchées.</p><button class="btn primary" id="stk-site">Importer le stock du site Stock IML</button> <label class="btn">Choisir un autre fichier Excel<input type="file" id="stk-f" accept=".xlsx" class="hidden"></label><div id="stk-log" class="small" style="margin-top:12px;white-space:pre-wrap;max-height:420px;overflow:auto"></div></div>';
     $("#stk-f").onchange = function () { if (this.files[0]) runStock(this.files[0]); };
+    $("#stk-site").onclick = function () {
+      var log = $("#stk-log"), url = "https://imlstudio.github.io/Stock/data/stock-iml.xlsx";
+      log.textContent = "Téléchargement du fichier de stock depuis le site Stock…\n";
+      fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); }).then(function (b) { runStock(new File([b], "stock-iml.xlsx")); }, function () {
+        log.innerHTML = "Le site Stock n’a pas pu être lu directement depuis cette page.<br>Téléchargez le fichier ici : <a href=\"https://github.com/ImlStudio/Stock/raw/main/data/stock-iml.xlsx\" target=\"_blank\" rel=\"noopener\">stock-iml.xlsx</a>, puis déposez-le avec « Choisir un autre fichier Excel ».";
+      });
+    };
   }
   function runStock(file) {
     var log = $("#stk-log"), say = function (t) { log.textContent += t + "\n"; log.scrollTop = 1e9; };
