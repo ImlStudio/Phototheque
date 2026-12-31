@@ -925,14 +925,14 @@ tr.done td{opacity:.55}
     if (["home", "import", "products", "issues", "visuals", "advanced", "prepare", "audit", "stock"].indexOf(t) < 0) t = S.adminTab = "home";
     var stashed = null; try { stashed = JSON.parse(sessionStorage.getItem(STASH_KEY) || "null"); } catch (e) { }
     var banner = stashed && !S.dirty ? '<div class="banner"><span>Vous aviez fait des changements qui n’ont pas été publiés.</span><button class="btn sm" id="restore">Les récupérer</button><button class="btn sm" id="drop-stash">Les oublier</button></div>' : "";
-    var titles = { stock: ["Importer un fichier de stock", "Ajoute les produits et les photos d’un fichier Excel de stock ou d’offre, complète et corrige les EAN d’après le fichier."], audit: ["Contrôle des produits", "Les fichiers manquants sur SharePoint et les problèmes repérés sur le site, produit par produit. Cliquez sur « Modifier » pour corriger."], prepare: ["Préparer les fiches", "Pour chaque produit : photo principale en PNG à fond transparent et sans écriture chinoise, et description en français traduite de la fiche spec."], "import": ["Ajouter des photos", "Le site récupère les nouveaux fichiers directement sur SharePoint et les range sur la bonne fiche produit."], products: ["Modifier un produit", "Cherchez le produit, puis cliquez sur « Modifier »."], issues: ["À vérifier", "Les informations qui semblent fausses ou incomplètes, de la plus importante à la moins importante."], visuals: ["Images de la page d’accueil", "La grande image de chaque catégorie et de chaque marque."], advanced: ["Réglages avancés", "À ne toucher qu’en cas de besoin."] };
+    var titles = { stock: ["Importer un fichier de stock", "Ajoute les produits et les photos d’un fichier Excel de stock ou d’offre, complète et corrige les EAN d’après le fichier."], audit: ["Contrôle des produits", "Les fichiers manquants sur SharePoint et les problèmes repérés sur le site, produit par produit. Cliquez sur « Modifier » pour corriger."], prepare: ["Préparer les fiches", "Pour chaque produit : photo principale en PNG à fond transparent et sans écriture chinoise, et description en français traduite de la fiche spec."], "import": ["Ajouter des photos", "Le site récupère les nouveaux fichiers directement sur SharePoint et les range sur la bonne fiche produit."], products: ["Modifier un produit", "Cherchez le produit, puis cliquez sur « Modifier »."], issues: ["À vérifier", "Les informations qui semblent fausses ou incomplètes, de la plus importante à la moins importante."], visuals: ["Images de la page d’accueil", "La grande image de chaque catégorie et de chaque marque."], advanced: ["Réglages avancés", "À ne toucher qu’en cas de besoin."], odoo: ["Importer depuis Odoo", "Ajoute les produits d’Odoo qui ont une photo, avec leur photo, leur EAN, leur marque et leur catégorie."] };
     if (t === "home") {
       v.innerHTML = banner + '<div class="ahead"><h2>Espace admin</h2><p class="muted">Visible seulement par vous. Rien de ce que vous changez ici n’est vu par les autres tant que vous n’avez pas cliqué sur <b>« Publier pour tout le monde »</b>, en bas de l’écran.</p></div><div id="atab"></div>';
       adminHome();
     } else {
       v.innerHTML = banner + '<button class="btn sm" id="aback">← Retour à l’espace admin</button><div class="ahead"><h2>' + titles[t][0] + '</h2><p class="muted">' + titles[t][1] + '</p></div><div id="atab"></div>';
       $("#aback").onclick = function () { S.adminTab = "home"; viewAdmin(); window.scrollTo(0, 0); };
-      ({ stock: tabStock, issues: tabAudit, audit: tabAudit, prepare: tabPrepare, "import": tabImport, products: tabProducts, issues: tabIssues, visuals: tabVisuals, advanced: tabSettings })[t]();
+      ({ stock: tabStock, odoo: tabOdoo, issues: tabAudit, audit: tabAudit, prepare: tabPrepare, "import": tabImport, products: tabProducts, issues: tabIssues, visuals: tabVisuals, advanced: tabSettings })[t]();
     }
     if ($("#restore")) $("#restore").onclick = function () { DATA = stashed.d; S.dirty = 1; renderSavebar(); viewAdmin(); toast("Changements récupérés. Pensez à publier."); };
     if ($("#drop-stash")) $("#drop-stash").onclick = function () { unstash(); viewAdmin(); };
@@ -1038,6 +1038,71 @@ tr.done td{opacity:.55}
       });
     }).catch(function (e) { say("Import impossible : " + ((e && e.message) || e)); });
   }
+  function tabOdoo() {
+    var el = $("#atab");
+    el.innerHTML = '<div class="panel"><p style="margin-top:0">Ajoute tous les produits d’Odoo qui ont une photo et qui manquent dans la photothèque, avec leur photo, leur EAN, leur marque et leur catégorie. Les produits déjà présents sans photo reçoivent celle d’Odoo.</p><p class="small muted">Rien n’est supprimé et les photos déjà en place ne sont pas touchées. Laissez l’onglet ouvert jusqu’à « Terminé » : comptez quelques minutes.</p><button class="btn primary" id="odoo-go">Importer depuis Odoo</button> <button class="btn hidden" id="odoo-stop">Arrêter</button><div id="odoo-log" class="small" style="margin-top:12px;white-space:pre-wrap;max-height:420px;overflow:auto"></div></div>';
+    $("#odoo-go").onclick = runOdoo;
+  }
+  function runOdoo() {
+    var C = window.claude, log = $("#odoo-log"), say = function (t) { log.textContent += t + "\n"; log.scrollTop = 1e9; }, stop = false;
+    var go = $("#odoo-go"), stp = $("#odoo-stop"), ODOO = "Odoo - IML", mcp = null;
+    go.disabled = true; stp.classList.remove("hidden"); stp.onclick = function () { stop = true; stp.textContent = "Arrêt en cours…"; };
+    function pay(r) { if (r && r.payload && typeof r.payload === "object") return r.payload; var t = ((r && r.content) || []).filter(function (b) { return b.type === "text"; }).map(function (b) { return b.text; })[0]; try { return JSON.parse(t); } catch (e) { return null; } }
+    if (!C) { say("Import impossible dans cette vue."); go.disabled = false; return; }
+    C.use("mcp").then(function (m) {
+      mcp = m; if (!mcp) throw { message: "le connecteur Odoo n’est pas disponible dans cette vue" };
+      say("Lecture des produits Odoo avec photo…");
+      return mcp.callTool(ODOO, "odoo_search_read", { model: "product.template", domain: [["image_1920", "!=", false]], fields: ["default_code", "barcode", "name", "categ_id", "x_marque_id"], limit: 5000 });
+    }).then(function (r) {
+      var p = pay(r), recs = (p && p.records) || []; say(recs.length + " produits Odoo avec photo.");
+      if (!recs.length) return;
+      var nk = function (x) { return String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^(LUMIX|LUM|X)(?=[A-Z0-9]{4})/, ""); };
+      var byR = {}, byE = {}; DATA.articles.forEach(function (a) { if (a.r) byR[nk(a.r)] = a; if (a.e) byE[String(a.e)] = a; });
+      function hasPhoto(a) { return (a.ph || []).some(function (q) { return (q.k === "p" || q.k === "v") && !q.v; }); }
+      var BRS = Object.keys(DATA.settings.brands || {});
+      var PRE = [[/^(GYL|GY)/, "GYL"], [/^HK/, "Hello Kitty"], [/^PC/, "Pierre Cardin"], [/^MU/, "Murano"], [/^RF/, "Rafale"], [/^NF/, "Naf Naf"], [/^TW/, "Travel World"], [/^TO/, "Travel One"], [/^MP/, "Maison des Parfumeurs"], [/^LM/, "LUMEA"], [/^(LUM|X-|XM|SG-)/, "X LUMIX"]];
+      function brand(rec) {
+        var m = rec.x_marque_id && rec.x_marque_id[1];
+        if (m) { var u = String(m).toUpperCase().replace(/\s+/g, " ").trim(); if (u === "XLUMIX" || u === "X LUMIX") return "X LUMIX"; var ex = BRS.filter(function (b) { return b.toUpperCase() === u; })[0]; if (ex) return ex; return String(m).toLowerCase().replace(/(^|[\s-])\S/g, function (x) { return x.toUpperCase(); }); }
+        var rf = String(rec.default_code || "").toUpperCase(); for (var j = 0; j < PRE.length; j++) if (PRE[j][0].test(rf)) return PRE[j][1]; return "Sans marque";
+      }
+      function cat(rec) { var c = String((rec.categ_id && rec.categ_id[1]) || ""); if (/Bagagerie/i.test(c)) return "Bagagerie"; if (/PEM/i.test(c)) return "PEM"; if (/Handbag/i.test(c)) return "Maroquinerie"; if (/Perfume|Parfum/i.test(c)) return "Parfums"; if (/Textile/i.test(c)) return "Textile"; if (/Toy/i.test(c)) return "Jouets"; if (/Shoe/i.test(c)) return "Chaussures"; return "Autres"; }
+      var todo = [], nNew = 0, nEan = 0;
+      recs.forEach(function (rec) {
+        var ref = String(rec.default_code || "").trim(), ean = String(rec.barcode || "").replace(/\s/g, ""); if (!/^\d{8,14}$/.test(ean)) ean = "";
+        if (!ref && !ean) return;
+        var a = (ref && byR[nk(ref)]) || (ean && byE[ean]);
+        if (!a) {
+          var m = brand(rec), id = "o" + rec.id;
+          a = { id: id, g: "O" + id, m: m, ga: "", n: String(rec.name || ref).trim(), c: "", r: ref, e: ean, st: "", op: "", path: "", gd: "", ph: [], ty: cat(rec) };
+          DATA.articles.push(a); if (ref) byR[nk(ref)] = a; if (ean) byE[ean] = a; nNew++;
+          if (!DATA.settings.brands[m]) DATA.settings.brands[m] = { cover: "", logo: "", tag: "" };
+          if (!DATA.settings.cats[a.ty]) DATA.settings.cats[a.ty] = { cover: "", logo: "", tag: "" };
+        } else if (!a.e && ean) { a.e = ean; nEan++; }
+        if (!hasPhoto(a)) todo.push({ a: a, id: rec.id, ref: ref || ean });
+      });
+      say(nNew + " produits ajoutés, " + todo.length + " photos à récupérer…"); stash();
+      var i = 0, nPh = 0, nErr = 0;
+      function one() {
+        if (stop || i >= todo.length) return Promise.resolve();
+        var t = todo[i++];
+        return mcp.callTool(ODOO, "odoo_search_read", { model: "product.template", domain: [["id", "=", t.id]], fields: ["image_1920"], limit: 1 }).then(function (r) {
+          var q = pay(r), b64 = q && q.records && q.records[0] && q.records[0].image_1920; if (!b64) throw { message: "pas d’image" };
+          var bin = atob(b64), u = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+          var ext = u[0] === 0x89 ? "png" : (u[0] === 0x52 && u[8] === 0x57 ? "webp" : (u[0] === 0x47 ? "gif" : "jpg"));
+          var safe = String(t.ref).replace(/[^A-Za-z0-9_-]/g, "_");
+          return uploadOne(new File([u], safe + "." + ext, { type: MIME[ext] })).then(function (up) {
+            t.a.ph = t.a.ph || []; t.a.ph.push({ a: up.id, k: "p", x: up.ext || ext, o: safe + "." + ext, zh: 0, src: "odoo" }); nPh++;
+            if (nPh % 25 === 0) { say("… " + nPh + " / " + todo.length + " photos"); stash(); }
+          });
+        }).catch(function (e) { nErr++; if (nErr <= 20) say("   × " + t.ref + " : " + ((e && e.message) || e)); }).then(one);
+      }
+      return Promise.all([one(), one(), one()]).then(function () {
+        say("\n" + (stop ? "Arrêté" : "Terminé") + " : " + nNew + " produits ajoutés, " + nPh + " photos ajoutées, " + nEan + " EAN complétés" + (nErr ? ", " + nErr + " photos en erreur" : "") + ".");
+        if (nNew || nPh || nEan) { markDirty(); stash(); say("Publication…"); publishNow("Produits Odoo importés"); }
+      });
+    }).catch(function (e) { say("Import impossible : " + ((e && e.message) || e)); }).then(function () { go.disabled = false; stp.classList.add("hidden"); });
+  }
   function usedIds() {
     var u = {}, add = function (d) { ((d && d.articles) || []).forEach(function (a) { (a.ph || []).forEach(function (p) { u[p.a] = 1; }); }); ["brands", "cats"].forEach(function (k) { var o = (d && d.settings && d.settings[k]) || {}; Object.keys(o).forEach(function (n) { if (o[n] && o[n].cover) u[o[n].cover] = 1; if (o[n] && o[n].logo) u[o[n].logo] = 1; }); }); };
     add(DATA); try { var st = JSON.parse(sessionStorage.getItem(STASH_KEY) || "null"); if (st && st.d) add(st.d); } catch (e) { }
@@ -1076,6 +1141,7 @@ tr.done td{opacity:.55}
       card("import", AICON.photo, "Ajouter des photos", "Récupère les nouvelles photos et fiches spec directement sur SharePoint.", true) +
       '<button class="acard" id="clean-assets"><span class="aicon">' + AICON.photo + '</span><span class="atitle">Libérer de la place</span><span class="atext">Supprime les fichiers que plus aucun produit n’utilise (restes d’imports, photos retirées).</span></button>' +
       card("stock", AICON.photo, "Importer un fichier de stock", "Fichier Excel avec photos : ajoute les produits manquants, leurs photos et les EAN.") +
+      card("odoo", AICON.photo, "Importer depuis Odoo", "Ajoute tous les produits Odoo qui ont une photo, avec leur photo, leur EAN et leur marque.") +
       card("products", AICON.edit, "Modifier un produit", "Corriger un nom ou un EAN, ajouter ou retirer une photo, ajouter un produit.") +
       card("visuals", AICON.image, "Images de la page d’accueil", "Couverture et logo des catégories et des marques.") +
       card("prepare", AICON.check, "Préparer les fiches", "Cacher les photos avec texte chinois, choisir la photo principale (PNG détouré en priorité) et écrire la description en français.") +
